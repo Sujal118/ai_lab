@@ -1,0 +1,131 @@
+
+#include <iostream>
+#include <vector>
+#include <queue>
+using namespace std;
+
+vector<int> graph[7];
+
+void BFS(int start, int goal) {
+    bool visited[7] = {false};
+    int parent[7];
+
+    for(int i = 0; i < 7; i++)
+        parent[i] = -1;
+
+    queue<int> q;
+    q.push(start);
+    visited[start] = true;
+
+    cout << "\nBFS Visited: ";
+
+    while(!q.empty()) {
+        int node = q.front();
+        q.pop();
+
+        cout << node << " ";
+
+        if(node == goal)
+            break;
+
+        for(int next : graph[node]) {
+            if(!visited[next]) {
+                visited[next] = true;
+                parent[next] = node;
+                q.push(next);
+            }
+        }
+    }
+
+    if(!visited[goal]) {
+        cout << "\nWater cannot reach target junction.";
+        return;
+    }
+
+    vector<int> path;
+
+    for(int i = goal; i != -1; i = parent[i])
+        path.push_back(i);
+
+    cout << "\nBFS Water Path: ";
+
+    for(int i = path.size()-1; i >= 0; i--)
+        cout << path[i] << " ";
+}
+
+void DFS(int node, int goal, bool visited[],
+         int parent[]) {
+
+    visited[node] = true;
+    cout << node << " ";
+
+    if(node == goal)
+        return;
+
+    for(int next : graph[node]) {
+        if(!visited[next]) {
+            parent[next] = node;
+
+            DFS(next, goal, visited, parent);
+
+            if(visited[goal])
+                return;
+        }
+    }
+}
+
+int main() {
+    // 0 = Main Reservoir
+    // 1 = Junction A
+    // 2 = Junction B
+    // 3 = Junction C
+    // 4 = Junction D
+    // 5 = Residential Area
+    // 6 = Remote Junction (Unreachable)
+
+    graph[0] = {1, 2};
+    graph[1] = {0, 3};
+    graph[2] = {0, 4};
+    graph[3] = {1, 5};
+    graph[4] = {2, 5};
+    graph[5] = {3, 4};
+
+    int start = 0, goal = 5;
+
+    bool visited[7] = {false};
+    int parent[7];
+
+    for(int i = 0; i < 7; i++)
+        parent[i] = -1;
+
+    cout << "DFS Visited: ";
+
+    DFS(start, goal, visited, parent);
+
+    if(visited[goal]) {
+        vector<int> path;
+
+        for(int i = goal; i != -1; i = parent[i])
+            path.push_back(i);
+
+        cout << "\nDFS Water Path: ";
+
+        for(int i = path.size()-1; i >= 0; i--)
+            cout << path[i] << " ";
+    }
+    else {
+        cout << "\nWater cannot reach target junction.";
+    }
+
+    BFS(start, goal);
+
+    cout << "\n\nUnreachable Junctions: ";
+
+    for(int i = 0; i < 7; i++) {
+        if(!visited[i])
+            cout << i << " ";
+    }
+
+    cout << "\n";
+    return 0;
+}

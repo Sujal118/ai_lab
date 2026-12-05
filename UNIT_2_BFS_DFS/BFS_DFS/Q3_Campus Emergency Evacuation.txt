@@ -1,0 +1,114 @@
+
+#include <iostream>
+#include <vector>
+#include <queue>
+using namespace std;
+
+vector<int> graph[6];
+
+void BFS(int start, int goal) {
+    bool visited[6] = {false};
+    int parent[6];
+
+    for(int i = 0; i < 6; i++)
+        parent[i] = -1;
+
+    queue<int> q;
+    q.push(start);
+    visited[start] = true;
+
+    cout << "\nBFS Visited: ";
+
+    while(!q.empty()) {
+        int node = q.front();
+        q.pop();
+
+        cout << node << " ";
+
+        if(node == goal)
+            break;
+
+        for(int next : graph[node]) {
+            if(!visited[next]) {
+                visited[next] = true;
+                parent[next] = node;
+                q.push(next);
+            }
+        }
+    }
+
+    if(!visited[goal]) {
+        cout << "\nNo path found!";
+        return;
+    }
+
+    vector<int> path;
+    for(int i = goal; i != -1; i = parent[i])
+        path.push_back(i);
+
+    cout << "\nBFS Shortest Path: ";
+    for(int i = path.size()-1; i >= 0; i--)
+        cout << path[i] << " ";
+}
+
+void DFS(int node, int goal, bool visited[],
+         int parent[]) {
+
+    visited[node] = true;
+    cout << node << " ";
+
+    if(node == goal)
+        return;
+
+    for(int next : graph[node]) {
+        if(!visited[next]) {
+            parent[next] = node;
+            DFS(next, goal, visited, parent);
+
+            if(visited[goal])
+                return;
+        }
+    }
+}
+
+int main() {
+    // 0 = Main Building
+    // 1 = Library
+    // 2 = Canteen
+    // 3 = Lab
+    // 4 = Parking
+    // 5 = Safe Assembly Point
+
+    graph[0] = {1, 2};
+    graph[1] = {0, 3, 4};
+    graph[2] = {0, 4};
+    graph[3] = {1, 5};
+    graph[4] = {1, 2, 5};
+    graph[5] = {3, 4};
+
+    int start = 0, goal = 5;
+
+    bool visited[6] = {false};
+    int parent[6];
+
+    for(int i = 0; i < 6; i++)
+        parent[i] = -1;
+
+    cout << "DFS Visited: ";
+    DFS(start, goal, visited, parent);
+
+    if(visited[goal]) {
+        vector<int> path;
+        for(int i = goal; i != -1; i = parent[i])
+            path.push_back(i);
+
+        cout << "\nDFS Path: ";
+        for(int i = path.size()-1; i >= 0; i--)
+            cout << path[i] << " ";
+    }
+
+    BFS(start, goal);
+
+    cout << "\n\nBFS finds the shortest path.";
+    return 0;
+}
