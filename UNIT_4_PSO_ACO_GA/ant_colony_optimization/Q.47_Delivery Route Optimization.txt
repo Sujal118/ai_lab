@@ -23,35 +23,192 @@ Expected output: Optimal delivery route and minimum total distance.
 
 2. CODE (C++)
 
-#include <bits/stdc++.h>
+
+#include <iostream>
+#include <vector>
+#include <cmath>
+#include <cstdlib>
+#include <ctime>
+#include <algorithm>
+#include <iomanip>
 using namespace std;
-int main() {
-    const int n=6, ants=18, iterations=80;
-    int d[n][n]={{0,12,10,19,8,14},{12,0,3,7,6,20},{10,3,0,6,5,9},{19,7,6,0,4,8},{8,6,5,4,0,11},{14,20,9,8,11,0}};
-    // Demonstration uses 5 customer locations plus the warehouse (node 0).
-    vector<vector<double>> ph(n,vector<double>(n,1.0));
-    mt19937 rng(7); double best=1e9; vector<int> bestTour;
-    for(int it=0;it<iterations;it++){
-        for(int a=0;a<ants;a++){
-            vector<int> tour{0}; vector<bool> used(n,false); used[0]=true;
-            while((int)tour.size()<n){
-                int u=tour.back(); vector<double> w(n,0); double sum=0;
-                for(int v=1;v<n;v++) if(!used[v]) {w[v]=ph[u][v]*pow(1.0/d[u][v],2); sum+=w[v];}
-                double r=uniform_real_distribution<double>(0,sum)(rng); int next=-1;
-                for(int v=1;v<n;v++) if(!used[v] && (r-=w[v])<=0){next=v;break;}
-                if(next==-1) for(int v=1;v<n;v++) if(!used[v]){next=v;break;}
-                tour.push_back(next); used[next]=true;
-            }
-            tour.push_back(0); int cost=0;
-            for(int i=1;i<(int)tour.size();i++) cost+=d[tour[i-1]][tour[i]];
-            if(cost<best){best=cost;bestTour=tour;}
-            for(int i=1;i<(int)tour.size();i++) ph[tour[i-1]][tour[i]]+=1.0/cost;
-        }
-        for(auto &row:ph) for(double &x:row) x=max(0.05,x*0.85);
+
+const int N = 11;
+const int ANTS = 20;
+const int ITERATIONS = 100;
+
+const double ALPHA = 1.0;
+const double BETA = 2.0;
+const double EVAPORATION = 0.5;
+const double Q = 100.0;
+
+int distanceMatrix[N][N] = {
+    {0, 12, 10, 19, 8, 15, 14, 20, 18, 11, 16},
+    {12, 0, 3, 7, 6, 9, 10, 13, 14, 8, 12},
+    {10, 3, 0, 6, 5, 8, 9, 12, 13, 7, 11},
+    {19, 7, 6, 0, 4, 5, 8, 9, 10, 12, 14},
+    {8, 6, 5, 4, 0, 7, 6, 11, 12, 9, 10},
+    {15, 9, 8, 5, 7, 0, 3, 6, 8, 10, 12},
+    {14, 10, 9, 8, 6, 3, 0, 5, 7, 9, 11},
+    {20, 13, 12, 9, 11, 6, 5, 0, 4, 8, 10},
+    {18, 14, 13, 10, 12, 8, 7, 4, 0, 6, 9},
+    {11, 8, 7, 12, 9, 10, 9, 8, 6, 0, 5},
+    {16, 12, 11, 14, 10, 12, 11, 10, 9, 5, 0}
+};
+
+double pheromone[N][N];
+
+double calculateDistance(const vector<int>& tour) {
+    double total = 0;
+
+    for (int i = 0; i < N - 1; i++) {
+        total += distanceMatrix[tour[i]][tour[i + 1]];
     }
-    cout<<"Best delivery route: "; for(int x:bestTour) cout<<x<<" ";
-    cout<<"\nMinimum total distance: "<<best<<"\n";
+
+    total += distanceMatrix[tour[N - 1]][tour[0]];
+
+    return total;
 }
+
+int selectNextCity(int current, vector<bool>& visited) {
+    double probabilities[N] = {0};
+    double total = 0;
+
+    for (int i = 0; i < N; i++) {
+        if (!visited[i]) {
+            double heuristic = 1.0 / distanceMatrix[current][i];
+
+            probabilities[i] =
+                pow(pheromone[current][i], ALPHA) *
+                pow(heuristic, BETA);
+
+            total += probabilities[i];
+        }
+    }
+
+    double randomValue =
+        ((double)rand() / RAND_MAX) * total;
+
+    double cumulative = 0;
+
+    for (int i = 0; i < N; i++) {
+        if (!visited[i]) {
+            cumulative += probabilities[i];
+
+            if (cumulative >= randomValue) {
+                return i;
+            }
+        }
+    }
+
+    for (int i = 0; i < N; i++) {
+        if (!visited[i]) {
+            return i;
+        }
+    }
+
+    return 0;
+}
+
+vector<int> constructTour() {
+    vector<int> tour;
+    vector<bool> visited(N, false);
+
+    int current = 0;
+
+    tour.push_back(current);
+    visited[current] = true;
+
+    for (int i = 1; i < N; i++) {
+        int next = selectNextCity(current, visited);
+
+        tour.push_back(next);
+        visited[next] = true;
+
+        current = next;
+    }
+
+    return tour;
+}
+
+int main() {
+    srand(time(0));
+
+    // Initialize pheromone values
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < N; j++) {
+            pheromone[i][j] = 1.0;
+        }
+    }
+
+    double bestDistance = 1e9;
+    vector<int> bestTour;
+
+    for (int iteration = 0;
+         iteration < ITERATIONS;
+         iteration++) {
+
+        vector<vector<int>> allTours;
+        vector<double> tourDistances;
+
+        // Construct tours for all ants
+        for (int ant = 0; ant < ANTS; ant++) {
+            vector<int> tour = constructTour();
+
+            double distance = calculateDistance(tour);
+
+            allTours.push_back(tour);
+            tourDistances.push_back(distance);
+
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestTour = tour;
+            }
+        }
+
+        // Pheromone evaporation
+        for (int i = 0; i < N; i++) {
+            for (int j = 0; j < N; j++) {
+                pheromone[i][j] *= (1.0 - EVAPORATION);
+            }
+        }
+
+        // Pheromone deposition
+        for (int ant = 0; ant < ANTS; ant++) {
+            double deposit = Q / tourDistances[ant];
+
+            for (int i = 0; i < N - 1; i++) {
+                int from = allTours[ant][i];
+                int to = allTours[ant][i + 1];
+
+                pheromone[from][to] += deposit;
+                pheromone[to][from] += deposit;
+            }
+
+            int last = allTours[ant][N - 1];
+            int first = allTours[ant][0];
+
+            pheromone[last][first] += deposit;
+            pheromone[first][last] += deposit;
+        }
+    }
+
+    // Display best route
+    cout << "Optimal Delivery Route: ";
+
+    for (int city : bestTour) {
+        cout << city << " -> ";
+    }
+
+    cout << bestTour[0] << endl;
+
+    cout << fixed << setprecision(2);
+    cout << "Minimum Total Distance: "
+         << bestDistance << endl;
+
+    return 0;
+}
+
 
 
 3. INPUT (IF ANY)
