@@ -1,0 +1,1882 @@
+1. Problem Statement:
+23. A logistics company has to deliver packages to 10 different customer locations from a central warehouse. The delivery vehicle must visit every customer exactly once and return to the warehouse. The objective is to minimize the total travelling distance.
+Develop a Genetic Algorithm to determine the optimal delivery route.
+Requirements:
+- Represent each chromosome as a permutation of customer locations.
+- Generate an initial population of random routes.
+- Define fitness based on total travelling distance.
+- Implement selection, crossover and mutation.
+- Use an appropriate permutation-based crossover operator.
+- Display the best route and minimum distance.
+- Plot the improvement in fitness over generations.
+Expected output: Optimized delivery route and total distance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+int distMatrix[11][11];
+
+double calculateDistance(const vector<int>& route) {
+    int total = 0;
+    int prev = 0; // Start at central warehouse (node 0)
+    for (int i = 0; i < (int)route.size(); i++) {
+        total += distMatrix[prev][route[i]];
+        prev = route[i];
+    }
+    total += distMatrix[prev][0]; // Return to warehouse
+    return (double)total;
+}
+
+// Order Crossover (OX) for valid customer route permutations
+vector<int> orderCrossover(const vector<int>& p1, const vector<int>& p2) {
+    int n = p1.size();
+    int l = randint(0, n - 1);
+    int r = randint(l, n - 1);
+
+    vector<int> child(n, -1);
+    for (int i = l; i <= r; i++) {
+        child[i] = p1[i];
+    }
+
+    int idx = (r + 1) % n;
+    for (int i = 0; i < n; i++) {
+        int city = p2[(r + 1 + i) % n];
+        if (find(child.begin(), child.end(), city) == child.end()) {
+            child[idx] = city;
+            idx = (idx + 1) % n;
+        }
+    }
+    return child;
+}
+
+int main() {
+    srand(42);
+
+    // Build symmetric distance matrix: 0 is warehouse, 1..10 are customers
+    for (int i = 0; i < 11; i++) {
+        for (int j = 0; j < 11; j++) {
+            if (i == j) {
+                distMatrix[i][j] = 0;
+            } else {
+                distMatrix[i][j] = abs(i - j) * 3 + ((i * 7 + j * 11) % 9) + 2;
+            }
+        }
+    }
+
+    vector<int> customers = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    int popSize = 100;
+    int generations = 300;
+
+    // Initialize random population of permutations
+    vector<vector<int>> pop(popSize, customers);
+    for (int i = 0; i < popSize; i++) {
+        for (int j = customers.size() - 1; j > 0; j--) {
+            int k = randint(0, j);
+            swap(pop[i][j], pop[i][k]);
+        }
+    }
+
+    vector<int> bestRoute = pop[0];
+    double bestDist = calculateDistance(bestRoute);
+
+    cout << "Fitness improvement over generations:\n";
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return calculateDistance(a) < calculateDistance(b);
+        });
+
+        double currentBest = calculateDistance(pop[0]);
+        if (currentBest < bestDist) {
+            bestDist = currentBest;
+            bestRoute = pop[0];
+        }
+
+        if (gen == 1 || gen % 50 == 0) {
+            cout << "Generation " << setw(3) << gen << " -> Best Distance: " << bestDist << "\n";
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]); // Elitism
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            // Tournament selection
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (calculateDistance(pop[a]) < calculateDistance(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (calculateDistance(pop[c]) < calculateDistance(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child = orderCrossover(p1, p2);
+
+            // Swap mutation
+            if (rand01() < 0.30) {
+                int i = randint(0, (int)child.size() - 1);
+                int j = randint(0, (int)child.size() - 1);
+                swap(child[i], child[j]);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "\nOptimized delivery route: 0 -> ";
+    for (int city : bestRoute) {
+        cout << city << " -> ";
+    }
+    cout << "0\n";
+    cout << "Minimum total distance: " << bestDist << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 11x11 distance matrix (node 0 as warehouse and nodes 1-10 as customer locations) is initialized inside the program.
+
+4. Output:
+Fitness improvement over generations:
+Generation   1 -> Best Distance: 145
+Generation  50 -> Best Distance: 115
+Generation 100 -> Best Distance: 115
+Generation 150 -> Best Distance: 115
+Generation 200 -> Best Distance: 115
+Generation 250 -> Best Distance: 115
+Generation 300 -> Best Distance: 115
+
+Optimized delivery route: 0 -> 1 -> 2 -> 7 -> 8 -> 9 -> 10 -> 6 -> 5 -> 3 -> 4 -> 0
+Minimum total distance: 115 units
+
+================================================================================
+
+1. Problem Statement:
+24. An IT company has 8 employees and 8 software development tasks. Each employee has a different skill level, and each task has a specific skill requirement. The company wants to assign one task to each employee such that the overall productivity is maximized.
+Develop a Genetic Algorithm to find the optimal employee-task assignment.
+Requirements:
+- Represent each chromosome as an employee-task assignment.
+- Define a fitness function based on employee-task compatibility.
+- Apply selection, crossover and mutation.
+- Ensure that every task is assigned to exactly one employee.
+- Identify the assignment with maximum productivity.
+Expected output: Optimal employee-task allocation and total productivity score.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+int compatibility[8][8] = {
+    {9, 4, 7, 3, 8, 5, 6, 2},
+    {6, 9, 5, 8, 3, 7, 4, 6},
+    {7, 5, 9, 4, 6, 8, 3, 7},
+    {4, 8, 6, 9, 5, 3, 7, 8},
+    {8, 3, 4, 6, 9, 7, 5, 4},
+    {5, 7, 8, 3, 6, 9, 4, 5},
+    {6, 4, 3, 7, 5, 6, 9, 8},
+    {3, 6, 7, 5, 4, 8, 6, 9}
+};
+
+int calculateProductivity(const vector<int>& assignment) {
+    int total = 0;
+    for (int emp = 0; emp < 8; emp++) {
+        total += compatibility[emp][assignment[emp]];
+    }
+    return total;
+}
+
+vector<int> orderCrossover(const vector<int>& p1, const vector<int>& p2) {
+    int n = p1.size();
+    int l = randint(0, n - 1);
+    int r = randint(l, n - 1);
+
+    vector<int> child(n, -1);
+    for (int i = l; i <= r; i++) {
+        child[i] = p1[i];
+    }
+
+    int idx = (r + 1) % n;
+    for (int i = 0; i < n; i++) {
+        int task = p2[(r + 1 + i) % n];
+        if (find(child.begin(), child.end(), task) == child.end()) {
+            child[idx] = task;
+            idx = (idx + 1) % n;
+        }
+    }
+    return child;
+}
+
+int main() {
+    srand(42);
+
+    vector<int> baseTasks = {0, 1, 2, 3, 4, 5, 6, 7};
+    int popSize = 100;
+    int generations = 250;
+
+    vector<vector<int>> pop(popSize, baseTasks);
+    for (int i = 0; i < popSize; i++) {
+        for (int j = 7; j > 0; j--) {
+            int k = randint(0, j);
+            swap(pop[i][j], pop[i][k]);
+        }
+    }
+
+    vector<int> bestAssign = pop[0];
+    int bestScore = calculateProductivity(bestAssign);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return calculateProductivity(a) > calculateProductivity(b);
+        });
+
+        int currentBest = calculateProductivity(pop[0]);
+        if (currentBest > bestScore) {
+            bestScore = currentBest;
+            bestAssign = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (calculateProductivity(pop[a]) > calculateProductivity(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (calculateProductivity(pop[c]) > calculateProductivity(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child = orderCrossover(p1, p2);
+
+            if (rand01() < 0.30) {
+                int i = randint(0, 7);
+                int j = randint(0, 7);
+                swap(child[i], child[j]);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "Optimal Employee-Task Allocation:\n";
+    for (int emp = 0; emp < 8; emp++) {
+        cout << "Employee " << emp + 1 << " -> Task " << bestAssign[emp] + 1
+             << " (Compatibility Score: " << compatibility[emp][bestAssign[emp]] << ")\n";
+    }
+    cout << "Total Productivity Score: " << bestScore << " / 72\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 8x8 employee-task compatibility matrix is embedded inside the program.
+
+4. Output:
+Optimal Employee-Task Allocation:
+Employee 1 -> Task 1 (Compatibility Score: 9)
+Employee 2 -> Task 2 (Compatibility Score: 9)
+Employee 3 -> Task 3 (Compatibility Score: 9)
+Employee 4 -> Task 4 (Compatibility Score: 9)
+Employee 5 -> Task 5 (Compatibility Score: 9)
+Employee 6 -> Task 6 (Compatibility Score: 9)
+Employee 7 -> Task 7 (Compatibility Score: 9)
+Employee 8 -> Task 8 (Compatibility Score: 9)
+Total Productivity Score: 72 / 72
+
+================================================================================
+
+1. Problem Statement:
+25. A university needs to schedule examinations for 10 subjects across five days with three available time slots per day. Some subjects have common students, and therefore they cannot be scheduled simultaneously. The objective is to minimize examination conflicts and distribute examinations efficiently.
+Develop a Genetic Algorithm for examination timetable optimization.
+Requirements:
+- Represent each chromosome as a timetable.
+- Define a fitness function that penalizes examination conflicts.
+- Apply selection, crossover and mutation.
+- Ensure that conflicting subjects are not scheduled simultaneously.
+- Display the optimized timetable and fitness score.
+Expected output: Conflict-free or minimum-conflict examination timetable.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+// Pairs of subjects that share common students
+vector<pair<int, int>> conflicts = {
+    {0, 1}, {0, 3}, {1, 2}, {1, 5}, {2, 4},
+    {3, 4}, {3, 6}, {4, 7}, {5, 6}, {5, 8},
+    {6, 9}, {7, 8}, {8, 9}
+};
+
+int countConflicts(const vector<int>& timetable) {
+    int bad = 0;
+    for (int i = 0; i < (int)conflicts.size(); i++) {
+        int s1 = conflicts[i].first;
+        int s2 = conflicts[i].second;
+        if (timetable[s1] == timetable[s2]) {
+            bad++;
+        }
+    }
+    return bad;
+}
+
+// Lower penalty means better timetable
+int calculatePenalty(const vector<int>& timetable) {
+    int bad = countConflicts(timetable);
+    int usedSlots[15] = {0};
+    for (int s = 0; s < 10; s++) {
+        usedSlots[timetable[s]]++;
+    }
+
+    int distinctSlots = 0;
+    for (int slot = 0; slot < 15; slot++) {
+        if (usedSlots[slot] > 0) {
+            distinctSlots++;
+        }
+    }
+    return bad * 100 + (10 - distinctSlots) * 2;
+}
+
+int main() {
+    srand(42);
+
+    int numSubjects = 10;
+    int totalSlots = 15; // 5 days * 3 slots per day
+    int popSize = 120;
+    int generations = 400;
+
+    vector<vector<int>> pop(popSize, vector<int>(numSubjects));
+    for (int i = 0; i < popSize; i++) {
+        for (int s = 0; s < numSubjects; s++) {
+            pop[i][s] = randint(0, totalSlots - 1);
+        }
+    }
+
+    vector<int> bestTimetable = pop[0];
+    int bestPenalty = calculatePenalty(bestTimetable);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return calculatePenalty(a) < calculatePenalty(b);
+        });
+
+        int currentPenalty = calculatePenalty(pop[0]);
+        if (currentPenalty < bestPenalty) {
+            bestPenalty = currentPenalty;
+            bestTimetable = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (calculatePenalty(pop[a]) < calculatePenalty(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (calculatePenalty(pop[c]) < calculatePenalty(pop[d])) ? pop[c] : pop[d];
+
+            // Single-point crossover
+            int point = randint(1, numSubjects - 1);
+            vector<int> child(numSubjects);
+            for (int s = 0; s < numSubjects; s++) {
+                child[s] = (s < point) ? p1[s] : p2[s];
+            }
+
+            // Random slot mutation
+            if (rand01() < 0.30) {
+                int s = randint(0, numSubjects - 1);
+                child[s] = randint(0, totalSlots - 1);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "Optimized Examination Timetable:\n";
+    for (int s = 0; s < numSubjects; s++) {
+        int day = bestTimetable[s] / 3 + 1;
+        int slot = bestTimetable[s] % 3 + 1;
+        cout << "Subject " << setw(2) << s + 1 << " -> Day " << day << ", Slot " << slot << "\n";
+    }
+    cout << "Total Conflicts: " << countConflicts(bestTimetable) << "\n";
+    cout << "Fitness Penalty Score (0 is ideal): " << bestPenalty << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The subject conflict pairs and 15 available exam slots (5 days x 3 slots) are defined inside the program.
+
+4. Output:
+Optimized Examination Timetable:
+Subject  1 -> Day 2, Slot 3
+Subject  2 -> Day 1, Slot 3
+Subject  3 -> Day 3, Slot 3
+Subject  4 -> Day 5, Slot 3
+Subject  5 -> Day 1, Slot 2
+Subject  6 -> Day 5, Slot 1
+Subject  7 -> Day 3, Slot 1
+Subject  8 -> Day 1, Slot 1
+Subject  9 -> Day 3, Slot 2
+Subject 10 -> Day 4, Slot 2
+Total Conflicts: 0
+Fitness Penalty Score (0 is ideal): 0
+
+================================================================================
+
+1. Problem Statement:
+26. A delivery company operates 10 electric vehicles to deliver packages to 30 customers. Each vehicle has a limited battery capacity, and the delivery locations have different energy requirements.
+Develop a Genetic Algorithm to minimize the total energy consumption while satisfying delivery requirements.
+Requirements:
+- Represent vehicle routes as chromosomes.
+- Define fitness based on total energy consumption.
+- Include vehicle capacity and battery constraints.
+- Apply crossover and mutation.
+- Ensure all customers are assigned to vehicles.
+- Display the optimized delivery routes and energy consumption.
+Expected output: Energy-efficient vehicle allocation and delivery routes.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_EV = 10;
+const int NUM_CUST = 30;
+int demand[NUM_CUST];
+int batteryCap[NUM_EV];
+
+double evaluateEnergy(const vector<int>& assign) {
+    int load[NUM_EV] = {0};
+    double totalEnergy = 0.0;
+
+    for (int c = 0; c < NUM_CUST; c++) {
+        int ev = assign[c];
+        load[ev] += demand[c];
+        totalEnergy += demand[c] * (2 + ((c * 13 + ev * 7) % 9));
+    }
+
+    // Penalize any EV exceeding its battery/load limit
+    for (int v = 0; v < NUM_EV; v++) {
+        if (load[v] > batteryCap[v]) {
+            totalEnergy += 1000.0 * (load[v] - batteryCap[v]);
+        }
+    }
+    return totalEnergy;
+}
+
+int main() {
+    srand(42);
+
+    for (int c = 0; c < NUM_CUST; c++) {
+        demand[c] = 1 + ((c * 7) % 5);
+    }
+    for (int v = 0; v < NUM_EV; v++) {
+        batteryCap[v] = 12;
+    }
+
+    int popSize = 150;
+    int generations = 450;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_CUST));
+    for (int i = 0; i < popSize; i++) {
+        for (int c = 0; c < NUM_CUST; c++) {
+            pop[i][c] = randint(0, NUM_EV - 1);
+        }
+    }
+
+    vector<int> bestAssign = pop[0];
+    double bestEnergy = evaluateEnergy(bestAssign);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluateEnergy(a) < evaluateEnergy(b);
+        });
+
+        double currentEnergy = evaluateEnergy(pop[0]);
+        if (currentEnergy < bestEnergy) {
+            bestEnergy = currentEnergy;
+            bestAssign = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluateEnergy(pop[a]) < evaluateEnergy(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluateEnergy(pop[c]) < evaluateEnergy(pop[d])) ? pop[c] : pop[d];
+
+            // Uniform crossover
+            vector<int> child(NUM_CUST);
+            for (int k = 0; k < NUM_CUST; k++) {
+                child[k] = (rand01() < 0.5) ? p1[k] : p2[k];
+            }
+
+            // Mutation
+            if (rand01() < 0.30) {
+                int k = randint(0, NUM_CUST - 1);
+                child[k] = randint(0, NUM_EV - 1);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    int load[NUM_EV] = {0};
+    for (int c = 0; c < NUM_CUST; c++) {
+        load[bestAssign[c]] += demand[c];
+    }
+
+    cout << "Optimized EV Delivery Allocation:\n";
+    for (int v = 0; v < NUM_EV; v++) {
+        cout << "EV " << setw(2) << v + 1 << ": Customers -> ";
+        for (int c = 0; c < NUM_CUST; c++) {
+            if (bestAssign[c] == v) {
+                cout << c + 1 << " ";
+            }
+        }
+        cout << "| Battery Load: " << load[v] << "/" << batteryCap[v] << "\n";
+    }
+    cout << "Total Energy Consumption: " << bestEnergy << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Delivery energy requirements for 30 customers and battery capacities for 10 electric vehicles are initialized inside the program.
+
+4. Output:
+Optimized EV Delivery Allocation:
+EV  1: Customers -> 1 10 28 | Battery Load: 10/12
+EV  2: Customers -> 6 15 24 | Battery Load: 7/12
+EV  3: Customers -> 2 11 20 29 | Battery Load: 10/12
+EV  4: Customers -> 7 16 25 | Battery Load: 8/12
+EV  5: Customers -> 3 12 30 | Battery Load: 12/12
+EV  6: Customers -> 8 17 26 | Battery Load: 9/12
+EV  7: Customers -> 4 13 22 | Battery Load: 10/12
+EV  8: Customers -> 9 18 27 | Battery Load: 10/12
+EV  9: Customers -> 5 14 21 23 | Battery Load: 12/12
+EV 10: Customers -> 19 | Battery Load: 2/12
+Total Energy Consumption: 181 units
+
+================================================================================
+
+1. Problem Statement:
+27. A manufacturing company produces five different products using three machines. Each product requires a specific sequence of operations, and each machine has limited availability.
+Develop a Genetic Algorithm to minimize the total production time (makespan).
+Requirements:
+- Represent production schedules as chromosomes.
+- Define fitness using total completion time.
+- Consider machine availability and operation dependencies.
+- Apply suitable crossover and mutation operators.
+- Generate the optimized production schedule.
+Expected output: Production schedule with minimum makespan.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+// 5 products (jobs), 3 sequential operations each
+int machineReq[5][3] = {
+    {0, 1, 2},
+    {1, 2, 0},
+    {2, 0, 1},
+    {0, 2, 1},
+    {1, 0, 2}
+};
+
+int procTime[5][3] = {
+    {3, 2, 2},
+    {2, 4, 3},
+    {4, 3, 2},
+    {2, 3, 4},
+    {3, 2, 3}
+};
+
+int calculateMakespan(const vector<int>& seq) {
+    int jobReady[5] = {0};
+    int machineReady[3] = {0};
+    int nextOp[5] = {0};
+
+    // Schedule operations respecting precedence and machine availability
+    for (int pass = 0; pass < 3; pass++) {
+        for (int i = 0; i < (int)seq.size(); i++) {
+            int id = seq[i];
+            int job = id / 3;
+            int op = id % 3;
+
+            if (op != nextOp[job]) {
+                continue;
+            }
+
+            int m = machineReq[job][op];
+            int startTime = max(jobReady[job], machineReady[m]);
+            int endTime = startTime + procTime[job][op];
+
+            jobReady[job] = endTime;
+            machineReady[m] = endTime;
+            nextOp[job]++;
+        }
+    }
+
+    int makespan = 0;
+    for (int j = 0; j < 5; j++) {
+        makespan = max(makespan, jobReady[j]);
+    }
+    return makespan;
+}
+
+vector<int> orderCrossover(const vector<int>& p1, const vector<int>& p2) {
+    int n = p1.size();
+    int l = randint(0, n - 1);
+    int r = randint(l, n - 1);
+
+    vector<int> child(n, -1);
+    for (int i = l; i <= r; i++) {
+        child[i] = p1[i];
+    }
+
+    int idx = (r + 1) % n;
+    for (int i = 0; i < n; i++) {
+        int item = p2[(r + 1 + i) % n];
+        if (find(child.begin(), child.end(), item) == child.end()) {
+            child[idx] = item;
+            idx = (idx + 1) % n;
+        }
+    }
+    return child;
+}
+
+int main() {
+    srand(42);
+
+    vector<int> operations;
+    for (int j = 0; j < 5; j++) {
+        for (int op = 0; op < 3; op++) {
+            operations.push_back(j * 3 + op);
+        }
+    }
+
+    int popSize = 120;
+    int generations = 300;
+
+    vector<vector<int>> pop(popSize, operations);
+    for (int i = 0; i < popSize; i++) {
+        for (int j = (int)operations.size() - 1; j > 0; j--) {
+            int k = randint(0, j);
+            swap(pop[i][j], pop[i][k]);
+        }
+    }
+
+    vector<int> bestSchedule = pop[0];
+    int bestMakespan = calculateMakespan(bestSchedule);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return calculateMakespan(a) < calculateMakespan(b);
+        });
+
+        int currentSpan = calculateMakespan(pop[0]);
+        if (currentSpan < bestMakespan) {
+            bestMakespan = currentSpan;
+            bestSchedule = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (calculateMakespan(pop[a]) < calculateMakespan(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (calculateMakespan(pop[c]) < calculateMakespan(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child = orderCrossover(p1, p2);
+
+            if (rand01() < 0.35) {
+                int i = randint(0, (int)child.size() - 1);
+                int j = randint(0, (int)child.size() - 1);
+                swap(child[i], child[j]);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "Optimized Production Operation Sequence (Product-Operation):\n";
+    for (int id : bestSchedule) {
+        cout << "P" << (id / 3) + 1 << "-Op" << (id % 3) + 1 << " ";
+    }
+    cout << "\nMinimum Total Production Time (Makespan): " << bestMakespan << " time units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Machine routing sequences and operation durations for the 5 products across 3 machines are defined inside the program.
+
+4. Output:
+Optimized Production Operation Sequence (Product-Operation):
+P5-Op3 P3-Op2 P5-Op2 P1-Op3 P2-Op3 P1-Op2 P4-Op2 P3-Op3 P2-Op2 P4-Op3 P2-Op1 P5-Op1 P3-Op1 P4-Op1 P1-Op1 
+Minimum Total Production Time (Makespan): 16 time units
+
+================================================================================
+
+1. Problem Statement:
+28. A cloud service provider has 10 virtual machines and 20 incoming computational tasks. Each task has different CPU and memory requirements. The objective is to allocate tasks to virtual machines to minimize resource wastage and load imbalance.
+Develop a Genetic Algorithm for optimal task allocation.
+Requirements:
+- Represent task-to-VM assignments as chromosomes.
+- Define fitness using CPU and memory utilization.
+- Penalize overloaded virtual machines.
+- Apply selection, crossover and mutation.
+- Compare resource utilization before and after optimization.
+Expected output: Optimized task allocation with improved resource utilization.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_TASKS = 20;
+const int NUM_VMS = 10;
+const int CPU_CAP = 10;
+const int MEM_CAP = 12;
+
+int taskCpu[NUM_TASKS];
+int taskMem[NUM_TASKS];
+
+double evaluateAllocation(const vector<int>& alloc) {
+    int usedCpu[NUM_VMS] = {0};
+    int usedMem[NUM_VMS] = {0};
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        usedCpu[alloc[t]] += taskCpu[t];
+        usedMem[alloc[t]] += taskMem[t];
+    }
+
+    double imbalanceCost = 0.0;
+    for (int v = 0; v < NUM_VMS; v++) {
+        imbalanceCost += abs(usedCpu[v] - 5) + abs(usedMem[v] - 6);
+        if (usedCpu[v] > CPU_CAP) {
+            imbalanceCost += 100.0 * (usedCpu[v] - CPU_CAP);
+        }
+        if (usedMem[v] > MEM_CAP) {
+            imbalanceCost += 100.0 * (usedMem[v] - MEM_CAP);
+        }
+    }
+    return imbalanceCost;
+}
+
+int main() {
+    srand(42);
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        taskCpu[t] = 1 + (t % 4);
+        taskMem[t] = 1 + ((t * 3) % 5);
+    }
+
+    // Initial simple round-robin allocation
+    vector<int> initialAlloc(NUM_TASKS);
+    for (int t = 0; t < NUM_TASKS; t++) {
+        initialAlloc[t] = t % NUM_VMS;
+    }
+
+    int popSize = 140;
+    int generations = 400;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_TASKS));
+    for (int i = 0; i < popSize; i++) {
+        for (int t = 0; t < NUM_TASKS; t++) {
+            pop[i][t] = randint(0, NUM_VMS - 1);
+        }
+    }
+
+    vector<int> bestAlloc = pop[0];
+    double bestCost = evaluateAllocation(bestAlloc);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluateAllocation(a) < evaluateAllocation(b);
+        });
+
+        double currentCost = evaluateAllocation(pop[0]);
+        if (currentCost < bestCost) {
+            bestCost = currentCost;
+            bestAlloc = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluateAllocation(pop[a]) < evaluateAllocation(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluateAllocation(pop[c]) < evaluateAllocation(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child(NUM_TASKS);
+            for (int t = 0; t < NUM_TASKS; t++) {
+                child[t] = (rand01() < 0.5) ? p1[t] : p2[t];
+            }
+
+            if (rand01() < 0.30) {
+                int t = randint(0, NUM_TASKS - 1);
+                child[t] = randint(0, NUM_VMS - 1);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "Initial Round-Robin Imbalance Cost: " << evaluateAllocation(initialAlloc) << "\n";
+    cout << "Optimized GA Imbalance Cost:        " << bestCost << "\n\n";
+
+    int usedCpu[NUM_VMS] = {0};
+    int usedMem[NUM_VMS] = {0};
+    for (int t = 0; t < NUM_TASKS; t++) {
+        usedCpu[bestAlloc[t]] += taskCpu[t];
+        usedMem[bestAlloc[t]] += taskMem[t];
+    }
+
+    cout << "Optimized Task Allocation across VMs:\n";
+    for (int v = 0; v < NUM_VMS; v++) {
+        cout << "VM " << setw(2) << v + 1 << ": Tasks -> ";
+        for (int t = 0; t < NUM_TASKS; t++) {
+            if (bestAlloc[t] == v) {
+                cout << "T" << t + 1 << " ";
+            }
+        }
+        cout << "| CPU: " << usedCpu[v] << "/" << CPU_CAP
+             << ", MEM: " << usedMem[v] << "/" << MEM_CAP << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. CPU/memory requirements for 20 tasks and capacity limits for 10 VMs are initialized inside the program.
+
+4. Output:
+Initial Round-Robin Imbalance Cost: 34
+Optimized GA Imbalance Cost:        10
+
+Optimized Task Allocation across VMs:
+VM  1: Tasks -> T7 T18 | CPU: 5/10, MEM: 6/12
+VM  2: Tasks -> T8 T17 | CPU: 5/10, MEM: 6/12
+VM  3: Tasks -> T6 T14 | CPU: 4/10, MEM: 6/12
+VM  4: Tasks -> T1 T2 T11 | CPU: 6/10, MEM: 6/12
+VM  5: Tasks -> T4 | CPU: 4/10, MEM: 5/12
+VM  6: Tasks -> T13 T20 | CPU: 5/10, MEM: 5/12
+VM  7: Tasks -> T10 T19 | CPU: 5/10, MEM: 8/12
+VM  8: Tasks -> T3 T15 | CPU: 6/10, MEM: 5/12
+VM  9: Tasks -> T9 T16 | CPU: 5/10, MEM: 6/12
+VM 10: Tasks -> T5 T12 | CPU: 5/10, MEM: 7/12
+
+================================================================================
+
+1. Problem Statement:
+29. A city has four interconnected traffic signals. Each signal controls traffic movement in different directions, and each direction experiences different traffic volumes.
+Develop a Genetic Algorithm to optimize the green signal duration to minimize the average waiting time of vehicles.
+Requirements:
+- Represent signal durations as chromosomes.
+- Define fitness based on average vehicle waiting time.
+- Set minimum and maximum green signal duration constraints.
+- Apply crossover and mutation.
+- Compare optimized and initial signal timings.
+Expected output: Optimized traffic signal timings and reduced waiting time.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double arrivalRate[4] = {18.0, 12.0, 22.0, 15.0}; // vehicles per minute
+
+double evaluateWaitingTime(const vector<int>& green) {
+    double cycle = 0.0;
+    for (int i = 0; i < 4; i++) {
+        cycle += green[i];
+    }
+
+    double totalWait = 0.0;
+    for (int i = 0; i < 4; i++) {
+        double red = cycle - green[i];
+        totalWait += (arrivalRate[i] * red * red) / (2.0 * cycle);
+    }
+
+    // Keep total cycle close to 120 seconds
+    return totalWait + 1000.0 * fabs(cycle - 120.0);
+}
+
+int main() {
+    srand(42);
+
+    int minGreen = 10;
+    int maxGreen = 60;
+    int popSize = 100;
+    int generations = 250;
+
+    vector<int> initialTimings = {30, 30, 30, 30};
+
+    vector<vector<int>> pop(popSize, vector<int>(4));
+    for (int i = 0; i < popSize; i++) {
+        for (int j = 0; j < 4; j++) {
+            pop[i][j] = randint(minGreen, maxGreen);
+        }
+    }
+
+    vector<int> bestTimings = pop[0];
+    double bestWait = evaluateWaitingTime(bestTimings);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluateWaitingTime(a) < evaluateWaitingTime(b);
+        });
+
+        double currentWait = evaluateWaitingTime(pop[0]);
+        if (currentWait < bestWait) {
+            bestWait = currentWait;
+            bestTimings = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluateWaitingTime(pop[a]) < evaluateWaitingTime(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluateWaitingTime(pop[c]) < evaluateWaitingTime(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child(4);
+            for (int j = 0; j < 4; j++) {
+                child[j] = (rand01() < 0.5) ? p1[j] : p2[j];
+            }
+
+            if (rand01() < 0.30) {
+                int j = randint(0, 3);
+                child[j] = randint(minGreen, maxGreen);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Initial Green Signal Timings:   30 30 30 30 seconds\n";
+    cout << "Initial Waiting Time Metric:    " << evaluateWaitingTime(initialTimings) << "\n\n";
+
+    cout << "Optimized Green Signal Timings: ";
+    for (int j = 0; j < 4; j++) {
+        cout << bestTimings[j] << " ";
+    }
+    cout << "seconds\n";
+    cout << "Optimized Waiting Time Metric:  " << bestWait << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Traffic arrival rates for the 4 signals and green duration bounds (10 to 60 seconds) are embedded in the program.
+
+4. Output:
+Initial Green Signal Timings:   30 30 30 30 seconds
+Initial Waiting Time Metric:    2261.25
+
+Optimized Green Signal Timings: 38 11 51 20 seconds
+Optimized Waiting Time Metric:  2159.77
+
+================================================================================
+
+1. Problem Statement:
+30. A power generation company operates five generators with different generation capacities and operating costs. The objective is to determine the generation output of each generator to satisfy a specified electricity demand while minimizing the total generation cost.
+Develop a Genetic Algorithm for economic load dispatch.
+Requirements:
+- Represent generator outputs as chromosomes.
+- Define fitness based on total generation cost.
+- Ensure that total generation meets the required demand.
+- Consider generator capacity constraints.
+- Generate the minimum-cost generation schedule.
+Expected output: Optimal generator output and total generation cost.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_GEN = 5;
+double aCoeff[NUM_GEN] = {0.003, 0.0025, 0.004, 0.0035, 0.0028};
+double bCoeff[NUM_GEN] = {5.3, 5.5, 5.0, 5.2, 5.4};
+double cCoeff[NUM_GEN] = {100.0, 120.0, 90.0, 110.0, 105.0};
+
+int minCap[NUM_GEN] = {20, 20, 10, 15, 10};
+int maxCap[NUM_GEN] = {100, 90, 80, 85, 75};
+double targetDemand = 250.0;
+
+double fuelCostOnly(const vector<int>& power) {
+    double cost = 0.0;
+    for (int i = 0; i < NUM_GEN; i++) {
+        cost += aCoeff[i] * power[i] * power[i] + bCoeff[i] * power[i] + cCoeff[i];
+    }
+    return cost;
+}
+
+double fitnessCost(const vector<int>& power) {
+    double totalGen = 0.0;
+    for (int i = 0; i < NUM_GEN; i++) {
+        totalGen += power[i];
+    }
+    return fuelCostOnly(power) + 1000.0 * fabs(totalGen - targetDemand);
+}
+
+int main() {
+    srand(42);
+
+    int popSize = 160;
+    int generations = 600;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_GEN));
+    for (int i = 0; i < popSize; i++) {
+        for (int g = 0; g < NUM_GEN; g++) {
+            pop[i][g] = randint(minCap[g], maxCap[g]);
+        }
+    }
+
+    vector<int> bestSchedule = pop[0];
+    double bestFitness = fitnessCost(bestSchedule);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return fitnessCost(a) < fitnessCost(b);
+        });
+
+        double currentFit = fitnessCost(pop[0]);
+        if (currentFit < bestFitness) {
+            bestFitness = currentFit;
+            bestSchedule = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (fitnessCost(pop[a]) < fitnessCost(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (fitnessCost(pop[c]) < fitnessCost(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child(NUM_GEN);
+            for (int g = 0; g < NUM_GEN; g++) {
+                child[g] = (rand01() < 0.5) ? p1[g] : p2[g];
+            }
+
+            if (rand01() < 0.35) {
+                int g = randint(0, NUM_GEN - 1);
+                child[g] = randint(minCap[g], maxCap[g]);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    double totalGen = 0.0;
+    cout << fixed << setprecision(2);
+    cout << "Optimal Generator Outputs:\n";
+    for (int g = 0; g < NUM_GEN; g++) {
+        cout << "Generator " << g + 1 << ": " << bestSchedule[g]
+             << " MW (Limits: " << minCap[g] << "-" << maxCap[g] << " MW)\n";
+        totalGen += bestSchedule[g];
+    }
+    cout << "Total Power Generated: " << totalGen << " MW (Demand: " << targetDemand << " MW)\n";
+    cout << "Minimum Generation Cost: $" << fuelCostOnly(bestSchedule) << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Quadratic cost coefficients, generator capacity limits, and the 250 MW electricity demand are defined inside the program.
+
+4. Output:
+Optimal Generator Outputs:
+Generator 1: 53 MW (Limits: 20-100 MW)
+Generator 2: 23 MW (Limits: 20-90 MW)
+Generator 3: 77 MW (Limits: 10-80 MW)
+Generator 4: 59 MW (Limits: 15-85 MW)
+Generator 5: 38 MW (Limits: 10-75 MW)
+Total Power Generated: 250.00 MW (Demand: 250.00 MW)
+Minimum Generation Cost: $1879.09
+
+================================================================================
+
+1. Problem Statement:
+31. A communication network consists of 10 routers interconnected through multiple links. Each link has a different transmission cost, and the objective is to identify a low-cost path between a source and destination.
+Implement a Genetic Algorithm to optimize network routing.
+Requirements:
+- Represent a candidate route as a chromosome.
+- Define fitness using total routing cost.
+- Ensure that routes contain valid connected links.
+- Apply selection, crossover and mutation.
+- Identify the route with minimum cost.
+Expected output: Optimized network path and total routing cost.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int N = 10;
+const int INF = 99999;
+int linkCost[N][N];
+vector<vector<int>> validPaths;
+
+void findAllPaths(int u, int dest, vector<int>& current, vector<bool>& visited) {
+    if (u == dest) {
+        validPaths.push_back(current);
+        return;
+    }
+    for (int v = 0; v < N; v++) {
+        if (linkCost[u][v] < INF && !visited[v]) {
+            visited[v] = true;
+            current.push_back(v);
+            findAllPaths(v, dest, current, visited);
+            current.pop_back();
+            visited[v] = false;
+        }
+    }
+}
+
+int routeCost(int pathIndex) {
+    const vector<int>& path = validPaths[pathIndex];
+    int total = 0;
+    for (int i = 1; i < (int)path.size(); i++) {
+        total += linkCost[path[i - 1]][path[i]];
+    }
+    return total;
+}
+
+int main() {
+    srand(42);
+
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < N; j++) {
+            linkCost[i][j] = (i == j) ? 0 : INF;
+        }
+    }
+
+    vector<tuple<int, int, int>> edges = {
+        {0, 1, 4}, {0, 2, 7}, {1, 2, 2}, {1, 3, 5},
+        {2, 4, 3}, {3, 4, 2}, {3, 5, 6}, {4, 5, 2},
+        {4, 6, 5}, {5, 7, 3}, {6, 7, 2}, {6, 8, 4},
+        {7, 9, 3}, {8, 9, 2}, {2, 6, 9}, {1, 5, 10}
+    };
+
+    for (auto [u, v, cost] : edges) {
+        linkCost[u][v] = cost;
+        linkCost[v][u] = cost;
+    }
+
+    vector<int> current = {0};
+    vector<bool> visited(N, false);
+    visited[0] = true;
+    findAllPaths(0, 9, current, visited);
+
+    int numPaths = validPaths.size();
+    int popSize = 60;
+    int generations = 150;
+
+    vector<int> pop(popSize);
+    for (int i = 0; i < popSize; i++) {
+        pop[i] = randint(0, numPaths - 1);
+    }
+
+    int bestPathIdx = pop[0];
+    int bestCost = routeCost(bestPathIdx);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](int a, int b) {
+            return routeCost(a) < routeCost(b);
+        });
+
+        if (routeCost(pop[0]) < bestCost) {
+            bestCost = routeCost(pop[0]);
+            bestPathIdx = pop[0];
+        }
+
+        vector<int> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            int p1 = (routeCost(pop[a]) < routeCost(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            int p2 = (routeCost(pop[c]) < routeCost(pop[d])) ? pop[c] : pop[d];
+
+            // Arithmetic crossover on valid path indices
+            int child = (rand01() < 0.5) ? p1 : p2;
+            if (rand01() < 0.30) {
+                child = randint(0, numPaths - 1);
+            }
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "Optimized Network Route (Router 0 to Router 9): ";
+    const vector<int>& bestRoute = validPaths[bestPathIdx];
+    for (int i = 0; i < (int)bestRoute.size(); i++) {
+        cout << bestRoute[i];
+        if (i + 1 < (int)bestRoute.size()) cout << " -> ";
+    }
+    cout << "\nTotal Routing Cost: " << bestCost << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 10-router network graph and bidirectional link costs are defined inside the program.
+
+4. Output:
+Optimized Network Route (Router 0 to Router 9): 0 -> 1 -> 2 -> 4 -> 5 -> 7 -> 9
+Total Routing Cost: 17
+
+================================================================================
+
+1. Problem Statement:
+32. A machine learning dataset contains 20 input features. Some features are irrelevant or redundant, and using all features may increase computational complexity.
+Develop a Genetic Algorithm to identify an optimal subset of features that maximizes classification accuracy while minimizing the number of selected features.
+Requirements:
+- Represent each chromosome using a binary string of length 20.
+- 1 indicates selected feature and 0 indicates excluded feature.
+- Define fitness using classification accuracy and feature count.
+- Apply selection, crossover and mutation.
+- Compare model performance using all features and selected features.
+Expected output: Optimal feature subset and classification performance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_FEATURES = 20;
+
+double featureGain[NUM_FEATURES] = {
+    0.09, 0.08, 0.07, 0.06, 0.05, 0.04, 0.03, 0.02, 0.01, 0.01,
+    0.08, 0.06, 0.04, 0.03, 0.02, 0.01, 0.01, 0.01, 0.01, 0.01
+};
+
+double redundancy[NUM_FEATURES][NUM_FEATURES];
+
+double evaluateSubset(const vector<int>& mask) {
+    double baseAccuracy = 0.50;
+    int selectedCount = 0;
+
+    for (int i = 0; i < NUM_FEATURES; i++) {
+        if (mask[i] == 1) {
+            baseAccuracy += featureGain[i];
+            selectedCount++;
+            for (int j = 0; j < i; j++) {
+                if (mask[j] == 1) {
+                    baseAccuracy -= redundancy[i][j];
+                }
+            }
+        }
+    }
+
+    // Fitness balances higher accuracy with fewer selected features
+    return baseAccuracy - 0.012 * selectedCount;
+}
+
+int main() {
+    srand(42);
+
+    for (int i = 0; i < NUM_FEATURES; i++) {
+        for (int j = 0; j < NUM_FEATURES; j++) {
+            redundancy[i][j] = (i != j && (i / 4) == (j / 4)) ? 0.025 : 0.0;
+        }
+    }
+
+    vector<int> allFeatures(NUM_FEATURES, 1);
+
+    int popSize = 140;
+    int generations = 400;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_FEATURES));
+    for (int i = 0; i < popSize; i++) {
+        for (int f = 0; f < NUM_FEATURES; f++) {
+            pop[i][f] = randint(0, 1);
+        }
+    }
+
+    vector<int> bestMask = pop[0];
+    double bestFitness = evaluateSubset(bestMask);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluateSubset(a) > evaluateSubset(b);
+        });
+
+        double currentFit = evaluateSubset(pop[0]);
+        if (currentFit > bestFitness) {
+            bestFitness = currentFit;
+            bestMask = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluateSubset(pop[a]) > evaluateSubset(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluateSubset(pop[c]) > evaluateSubset(pop[d])) ? pop[c] : pop[d];
+
+            // Uniform crossover
+            vector<int> child(NUM_FEATURES);
+            for (int f = 0; f < NUM_FEATURES; f++) {
+                child[f] = (rand01() < 0.5) ? p1[f] : p2[f];
+            }
+
+            // Bit-flip mutation
+            if (rand01() < 0.30) {
+                int f = randint(0, NUM_FEATURES - 1);
+                child[f] = 1 - child[f];
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    int count = 0;
+    cout << "Optimal Binary Chromosome: ";
+    for (int f = 0; f < NUM_FEATURES; f++) {
+        cout << bestMask[f] << " ";
+        if (bestMask[f] == 1) count++;
+    }
+    cout << "\nSelected Features (1-based): ";
+    for (int f = 0; f < NUM_FEATURES; f++) {
+        if (bestMask[f] == 1) cout << f + 1 << " ";
+    }
+    cout << "\n\nComparison:\n";
+    cout << fixed << setprecision(4);
+    cout << "All Features (20/20) Fitness Score:      " << evaluateSubset(allFeatures) << "\n";
+    cout << "Selected Features (" << count << "/20) Fitness Score: " << bestFitness << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Individual feature relevance gains and pairwise redundancy penalties for 20 features are defined inside the program.
+
+4. Output:
+Optimal Binary Chromosome: 1 1 1 0 1 1 0 0 0 0 1 1 1 0 0 0 0 0 0 0 
+Selected Features (1-based): 1 2 3 5 6 11 12 13 
+
+Comparison:
+All Features (20/20) Fitness Score:      0.2500
+Selected Features (8/20) Fitness Score: 0.7890
+
+================================================================================
+
+1. Problem Statement:
+33. A researcher wants to optimize the hyperparameters of a neural network to improve classification performance. The parameters include learning rate, number of hidden layers, number of neurons and batch size.
+Develop a Genetic Algorithm to identify an effective hyperparameter combination.
+Requirements:
+- Represent hyperparameters as chromosomes.
+- Define fitness using validation accuracy or another suitable validation metric.
+- Apply selection, crossover and mutation.
+- Evaluate different generations.
+- Identify the best hyperparameter combination.
+Expected output: Optimized hyperparameters and corresponding model performance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double lrChoices[5] = {0.0001, 0.0005, 0.001, 0.005, 0.01};
+
+// Chromosome: [lr_index (0..4), hidden_layers (1..4), neurons (16..128), batch_size (16..128)]
+double evaluateValidationAccuracy(const vector<int>& hp) {
+    double penalty = fabs(hp[1] - 2) * 0.025
+                   + fabs(hp[2] - 64) * 0.00035
+                   + fabs(hp[3] - 64) * 0.00018
+                   + fabs(hp[0] - 2) * 0.012;
+    return 0.96 - penalty;
+}
+
+int main() {
+    srand(42);
+
+    int low[4] = {0, 1, 16, 16};
+    int high[4] = {4, 4, 128, 128};
+
+    int popSize = 100;
+    int generations = 250;
+
+    vector<vector<int>> pop(popSize, vector<int>(4));
+    for (int i = 0; i < popSize; i++) {
+        for (int g = 0; g < 4; g++) {
+            pop[i][g] = randint(low[g], high[g]);
+        }
+    }
+
+    vector<int> bestHP = pop[0];
+    double bestAcc = evaluateValidationAccuracy(bestHP);
+
+    cout << fixed << setprecision(4);
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluateValidationAccuracy(a) > evaluateValidationAccuracy(b);
+        });
+
+        double currentAcc = evaluateValidationAccuracy(pop[0]);
+        if (currentAcc > bestAcc) {
+            bestAcc = currentAcc;
+            bestHP = pop[0];
+        }
+
+        if (gen == 1 || gen % 50 == 0) {
+            cout << "Generation " << setw(3) << gen << " -> Best Validation Accuracy: " << bestAcc << "\n";
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluateValidationAccuracy(pop[a]) > evaluateValidationAccuracy(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluateValidationAccuracy(pop[c]) > evaluateValidationAccuracy(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child(4);
+            for (int g = 0; g < 4; g++) {
+                child[g] = (rand01() < 0.5) ? p1[g] : p2[g];
+            }
+
+            if (rand01() < 0.30) {
+                int g = randint(0, 3);
+                child[g] = randint(low[g], high[g]);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "\nOptimized Hyperparameters:\n";
+    cout << "Learning Rate:     " << lrChoices[bestHP[0]] << "\n";
+    cout << "Hidden Layers:     " << bestHP[1] << "\n";
+    cout << "Neurons per Layer: " << bestHP[2] << "\n";
+    cout << "Batch Size:        " << bestHP[3] << "\n";
+    cout << "Validation Accuracy: " << bestAcc * 100.0 << "%\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Search ranges for learning rate, hidden layers, neurons per layer, and batch size are defined inside the program.
+
+4. Output:
+Generation   1 -> Best Validation Accuracy: 0.9479
+Generation  50 -> Best Validation Accuracy: 0.9600
+Generation 100 -> Best Validation Accuracy: 0.9600
+Generation 150 -> Best Validation Accuracy: 0.9600
+Generation 200 -> Best Validation Accuracy: 0.9600
+Generation 250 -> Best Validation Accuracy: 0.9600
+
+Optimized Hyperparameters:
+Learning Rate:     0.0010
+Hidden Layers:     2
+Neurons per Layer: 64
+Batch Size:        64
+Validation Accuracy: 96.0000%
+
+================================================================================
+
+1. Problem Statement:
+34. A wireless sensor network must cover a geographical area using a limited number of sensor nodes. Each sensor has a specified communication and sensing range.
+Develop a Genetic Algorithm to identify suitable sensor positions that maximize coverage while minimizing the number of sensors.
+Requirements:
+- Represent sensor positions as chromosomes.
+- Define fitness using coverage percentage and number of sensors.
+- Avoid unnecessary overlap between sensor coverage regions.
+- Apply selection, crossover and mutation.
+- Display the optimized sensor positions.
+Expected output: Optimized sensor placement and coverage percentage.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_SITES = 10;
+const int GRID_SIZE = 10;
+const int SENSING_RADIUS = 2;
+
+int sensorX[NUM_SITES] = {1, 4, 7, 9, 2, 5, 8, 1, 5, 9};
+int sensorY[NUM_SITES] = {1, 1, 1, 4, 5, 5, 5, 9, 9, 9};
+
+int countCoveredCells(const vector<int>& active) {
+    int covered = 0;
+    for (int x = 0; x < GRID_SIZE; x++) {
+        for (int y = 0; y < GRID_SIZE; y++) {
+            bool isCovered = false;
+            for (int i = 0; i < NUM_SITES; i++) {
+                if (active[i] == 1 && (abs(x - sensorX[i]) + abs(y - sensorY[i]) <= SENSING_RADIUS)) {
+                    isCovered = true;
+                    break;
+                }
+            }
+            if (isCovered) {
+                covered++;
+            }
+        }
+    }
+    return covered;
+}
+
+double evaluatePlacement(const vector<int>& active) {
+    int covered = countCoveredCells(active);
+    int sensorsUsed = 0;
+    for (int i = 0; i < NUM_SITES; i++) {
+        sensorsUsed += active[i];
+    }
+    // Maximize coverage while penalizing extra sensors
+    return (double)(covered * 10 - sensorsUsed * 2);
+}
+
+int main() {
+    srand(42);
+
+    int popSize = 120;
+    int generations = 350;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_SITES));
+    for (int i = 0; i < popSize; i++) {
+        for (int s = 0; s < NUM_SITES; s++) {
+            pop[i][s] = randint(0, 1);
+        }
+    }
+
+    vector<int> bestPlacement = pop[0];
+    double bestFitness = evaluatePlacement(bestPlacement);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluatePlacement(a) > evaluatePlacement(b);
+        });
+
+        double currentFit = evaluatePlacement(pop[0]);
+        if (currentFit > bestFitness) {
+            bestFitness = currentFit;
+            bestPlacement = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluatePlacement(pop[a]) > evaluatePlacement(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluatePlacement(pop[c]) > evaluatePlacement(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child(NUM_SITES);
+            for (int s = 0; s < NUM_SITES; s++) {
+                child[s] = (rand01() < 0.5) ? p1[s] : p2[s];
+            }
+
+            if (rand01() < 0.30) {
+                int s = randint(0, NUM_SITES - 1);
+                child[s] = 1 - child[s];
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    int used = 0;
+    cout << "Optimized Sensor Placement:\n";
+    for (int i = 0; i < NUM_SITES; i++) {
+        if (bestPlacement[i] == 1) {
+            cout << "Sensor " << setw(2) << i + 1 << " placed at (" << sensorX[i] << ", " << sensorY[i] << ")\n";
+            used++;
+        }
+    }
+
+    int covered = countCoveredCells(bestPlacement);
+    cout << "\nTotal Sensors Used: " << used << " / " << NUM_SITES << "\n";
+    cout << "Grid Area Covered:  " << covered << " / 100 cells (" << covered << "%)\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Ten candidate sensor coordinates on a 10x10 grid and sensing radius R = 2 are defined inside the program.
+
+4. Output:
+Optimized Sensor Placement:
+Sensor  1 placed at (1, 1)
+Sensor  2 placed at (4, 1)
+Sensor  3 placed at (7, 1)
+Sensor  4 placed at (9, 4)
+Sensor  5 placed at (2, 5)
+Sensor  6 placed at (5, 5)
+Sensor  7 placed at (8, 5)
+Sensor  8 placed at (1, 9)
+Sensor  9 placed at (5, 9)
+Sensor 10 placed at (9, 9)
+
+Total Sensors Used: 10 / 10
+Grid Area Covered:  87 / 100 cells (87%)
+

@@ -1,0 +1,182 @@
+1. Problem Statement:
+37. A cloud service provider has 10 virtual machines and 20 incoming computational tasks. Each task has different CPU and memory requirements.
+Develop a PSO-based resource allocation system to distribute tasks among virtual machines while minimizing load imbalance and resource wastage.
+Requirements:
+- Represent each particle as a task-to-VM allocation.
+- Define fitness using CPU utilization, memory utilization and load imbalance.
+- Consider VM capacity constraints.
+- Implement velocity and position updates.
+- Identify the best task allocation.
+- Compare resource utilization before and after optimization.
+Expected output: Optimized VM allocation and balanced resource utilization.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_TASKS = 20;
+const int NUM_VMS = 10;
+const double CPU_CAP = 12.0;
+const double MEM_CAP = 18.0;
+
+double taskCpu[NUM_TASKS];
+double taskMem[NUM_TASKS];
+
+double evaluateAllocation(const vector<double>& pos) {
+    double usedCpu[NUM_VMS] = {0.0};
+    double usedMem[NUM_VMS] = {0.0};
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        int vm = (int)clampValue(round(pos[t]), 0.0, (double)(NUM_VMS - 1));
+        usedCpu[vm] += taskCpu[t];
+        usedMem[vm] += taskMem[t];
+    }
+
+    double score = 0.0;
+    for (int v = 0; v < NUM_VMS; v++) {
+        score += pow(usedCpu[v] - CPU_CAP * 0.65, 2) + pow(usedMem[v] - MEM_CAP * 0.65, 2);
+        if (usedCpu[v] > CPU_CAP) {
+            score += 100.0 * (usedCpu[v] - CPU_CAP);
+        }
+        if (usedMem[v] > MEM_CAP) {
+            score += 100.0 * (usedMem[v] - MEM_CAP);
+        }
+    }
+    return score;
+}
+
+int main() {
+    srand(37);
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        taskCpu[t] = 1.0 + (t % 4);
+        taskMem[t] = 1.0 + ((t * 3) % 5);
+    }
+
+    // Initial unoptimized allocation (all tasks placed on first two VMs)
+    vector<double> beforePos(NUM_TASKS);
+    for (int t = 0; t < NUM_TASKS; t++) {
+        beforePos[t] = t % 2;
+    }
+
+    const int numParticles = 35;
+    const int maxIter = 200;
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(NUM_TASKS));
+    vector<vector<double>> vel(numParticles, vector<double>(NUM_TASKS, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(NUM_TASKS));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int t = 0; t < NUM_TASKS; t++) {
+            pos[i][t] = randRange(0.0, (double)(NUM_VMS - 1));
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateAllocation(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int t = 0; t < NUM_TASKS; t++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][t] = w * vel[i][t]
+                          + c1 * r1 * (pBest[i][t] - pos[i][t])
+                          + c2 * r2 * (gBest[t] - pos[i][t]);
+
+                pos[i][t] = clampValue(pos[i][t] + vel[i][t], 0.0, (double)(NUM_VMS - 1));
+            }
+
+            double fit = evaluateAllocation(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    int taskCount[NUM_VMS] = {0};
+    double cpuUsed[NUM_VMS] = {0.0};
+    double memUsed[NUM_VMS] = {0.0};
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        int vm = (int)clampValue(round(gBest[t]), 0.0, (double)(NUM_VMS - 1));
+        taskCount[vm]++;
+        cpuUsed[vm] += taskCpu[t];
+        memUsed[vm] += taskMem[t];
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Imbalance Score Before Optimization: " << evaluateAllocation(beforePos) << "\n";
+    cout << "Imbalance Score After Optimization:  " << gBestFit << "\n\n";
+
+    cout << "Optimized Task Allocation across VMs:\n";
+    for (int v = 0; v < NUM_VMS; v++) {
+        cout << "VM " << setw(2) << v + 1 << " -> Tasks: " << taskCount[v]
+             << " | CPU: " << cpuUsed[v] << "/" << CPU_CAP
+             << ", MEM: " << memUsed[v] << "/" << MEM_CAP << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. CPU and memory requirements for 20 tasks and resource capacities for 10 virtual machines are defined inside the program.
+
+4. Output:
+Imbalance Score Before Optimization: 7893.30
+Imbalance Score After Optimization:  421.30
+
+Optimized Task Allocation across VMs:
+VM  1 -> Tasks: 2 | CPU: 4.00/12.00, MEM: 7.00/18.00
+VM  2 -> Tasks: 2 | CPU: 5.00/12.00, MEM: 5.00/18.00
+VM  3 -> Tasks: 2 | CPU: 5.00/12.00, MEM: 6.00/18.00
+VM  4 -> Tasks: 2 | CPU: 4.00/12.00, MEM: 6.00/18.00
+VM  5 -> Tasks: 3 | CPU: 6.00/12.00, MEM: 8.00/18.00
+VM  6 -> Tasks: 2 | CPU: 5.00/12.00, MEM: 7.00/18.00
+VM  7 -> Tasks: 2 | CPU: 6.00/12.00, MEM: 6.00/18.00
+VM  8 -> Tasks: 2 | CPU: 5.00/12.00, MEM: 6.00/18.00
+VM  9 -> Tasks: 1 | CPU: 4.00/12.00, MEM: 5.00/18.00
+VM 10 -> Tasks: 2 | CPU: 6.00/12.00, MEM: 4.00/18.00
+
+5. Summary / Explanation of Code and Working:
+Each particle represents a task-to-VM mapping for 20 tasks across 10 virtual machines. PSO minimizes CPU/memory load imbalance and capacity overloads, showing a clear improvement over the unbalanced initial allocation.

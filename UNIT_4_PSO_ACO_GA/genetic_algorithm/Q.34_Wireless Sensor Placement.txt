@@ -1,0 +1,160 @@
+1. Problem Statement:
+34. A wireless sensor network must cover a geographical area using a limited number of sensor nodes. Each sensor has a specified communication and sensing range.
+Develop a Genetic Algorithm to identify suitable sensor positions that maximize coverage while minimizing the number of sensors.
+Requirements:
+- Represent sensor positions as chromosomes.
+- Define fitness using coverage percentage and number of sensors.
+- Avoid unnecessary overlap between sensor coverage regions.
+- Apply selection, crossover and mutation.
+- Display the optimized sensor positions.
+Expected output: Optimized sensor placement and coverage percentage.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_SITES = 10;
+const int GRID_SIZE = 10;
+const int SENSING_RADIUS = 2;
+
+int sensorX[NUM_SITES] = {1, 4, 7, 9, 2, 5, 8, 1, 5, 9};
+int sensorY[NUM_SITES] = {1, 1, 1, 4, 5, 5, 5, 9, 9, 9};
+
+int countCoveredCells(const vector<int>& active) {
+    int covered = 0;
+    for (int x = 0; x < GRID_SIZE; x++) {
+        for (int y = 0; y < GRID_SIZE; y++) {
+            bool isCovered = false;
+            for (int i = 0; i < NUM_SITES; i++) {
+                if (active[i] == 1 && (abs(x - sensorX[i]) + abs(y - sensorY[i]) <= SENSING_RADIUS)) {
+                    isCovered = true;
+                    break;
+                }
+            }
+            if (isCovered) {
+                covered++;
+            }
+        }
+    }
+    return covered;
+}
+
+double evaluatePlacement(const vector<int>& active) {
+    int covered = countCoveredCells(active);
+    int sensorsUsed = 0;
+    for (int i = 0; i < NUM_SITES; i++) {
+        sensorsUsed += active[i];
+    }
+    // Maximize coverage while penalizing extra sensors
+    return (double)(covered * 10 - sensorsUsed * 2);
+}
+
+int main() {
+    srand(42);
+
+    int popSize = 120;
+    int generations = 350;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_SITES));
+    for (int i = 0; i < popSize; i++) {
+        for (int s = 0; s < NUM_SITES; s++) {
+            pop[i][s] = randint(0, 1);
+        }
+    }
+
+    vector<int> bestPlacement = pop[0];
+    double bestFitness = evaluatePlacement(bestPlacement);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluatePlacement(a) > evaluatePlacement(b);
+        });
+
+        double currentFit = evaluatePlacement(pop[0]);
+        if (currentFit > bestFitness) {
+            bestFitness = currentFit;
+            bestPlacement = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluatePlacement(pop[a]) > evaluatePlacement(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluatePlacement(pop[c]) > evaluatePlacement(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child(NUM_SITES);
+            for (int s = 0; s < NUM_SITES; s++) {
+                child[s] = (rand01() < 0.5) ? p1[s] : p2[s];
+            }
+
+            if (rand01() < 0.30) {
+                int s = randint(0, NUM_SITES - 1);
+                child[s] = 1 - child[s];
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    int used = 0;
+    cout << "Optimized Sensor Placement:\n";
+    for (int i = 0; i < NUM_SITES; i++) {
+        if (bestPlacement[i] == 1) {
+            cout << "Sensor " << setw(2) << i + 1 << " placed at (" << sensorX[i] << ", " << sensorY[i] << ")\n";
+            used++;
+        }
+    }
+
+    int covered = countCoveredCells(bestPlacement);
+    cout << "\nTotal Sensors Used: " << used << " / " << NUM_SITES << "\n";
+    cout << "Grid Area Covered:  " << covered << " / 100 cells (" << covered << "%)\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Ten candidate sensor coordinates on a 10x10 grid and sensing radius R = 2 are defined inside the program.
+
+4. Output:
+Optimized Sensor Placement:
+Sensor  1 placed at (1, 1)
+Sensor  2 placed at (4, 1)
+Sensor  3 placed at (7, 1)
+Sensor  4 placed at (9, 4)
+Sensor  5 placed at (2, 5)
+Sensor  6 placed at (5, 5)
+Sensor  7 placed at (8, 5)
+Sensor  8 placed at (1, 9)
+Sensor  9 placed at (5, 9)
+Sensor 10 placed at (9, 9)
+
+Total Sensors Used: 10 / 10
+Grid Area Covered:  87 / 100 cells (87%)
+
+5. Summary / Explanation of Code and Working:
+Each binary gene decides whether to deploy a sensor at a candidate coordinate on the 10x10 grid. The fitness function rewards total covered grid cells while penalizing unnecessary sensor deployments.

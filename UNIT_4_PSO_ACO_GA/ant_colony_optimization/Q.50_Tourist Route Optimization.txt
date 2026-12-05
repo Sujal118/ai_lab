@@ -1,0 +1,145 @@
+1. Problem Statement:
+50. A tourist wants to visit eight tourist attractions in a city, starting and ending at the hotel. The distances between tourist locations are different.
+Develop an ACO-based tourist route recommendation system to minimize the total travelling distance.
+Requirements:
+- Represent tourist locations as graph nodes.
+- Define a distance matrix.
+- Implement pheromone-based route selection.
+- Apply pheromone evaporation and deposition.
+- Find the shortest visiting sequence.
+- Display the optimized tourist itinerary.
+Expected output: Shortest tourist route and total distance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(50);
+
+    // 9 nodes total: node 0 is the hotel, nodes 1..8 are tourist attractions
+    const int n = 9;
+    const int ants = 25;
+    const int iterations = 100;
+
+    int dist[n][n];
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            if (i == j) {
+                dist[i][j] = 0;
+            } else {
+                dist[i][j] = 2 + abs(i - j) * 3 + ((i + j) % 4);
+            }
+        }
+    }
+
+    vector<vector<double>> pheromone(n, vector<double>(n, 1.0));
+    int bestDistance = 1e9;
+    vector<int> bestItinerary;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> tour;
+            tour.push_back(0);
+            vector<bool> visited(n, false);
+            visited[0] = true;
+
+            while ((int)tour.size() < n) {
+                int curr = tour.back();
+                vector<double> prob(n, 0.0);
+                double sum = 0.0;
+
+                for (int next = 1; next < n; next++) {
+                    if (!visited[next]) {
+                        prob[next] = pheromone[curr][next] / pow(dist[curr][next], 2);
+                        sum += prob[next];
+                    }
+                }
+
+                double r = randRange(0.0, sum);
+                int chosen = -1;
+                for (int next = 1; next < n; next++) {
+                    if (!visited[next]) {
+                        r -= prob[next];
+                        if (r <= 0.0) {
+                            chosen = next;
+                            break;
+                        }
+                    }
+                }
+                if (chosen == -1) {
+                    for (int next = 1; next < n; next++) {
+                        if (!visited[next]) {
+                            chosen = next;
+                            break;
+                        }
+                    }
+                }
+
+                tour.push_back(chosen);
+                visited[chosen] = true;
+            }
+
+            tour.push_back(0); // Return to hotel
+
+            int totalDist = 0;
+            for (int i = 1; i < (int)tour.size(); i++) {
+                totalDist += dist[tour[i - 1]][tour[i]];
+            }
+
+            if (totalDist < bestDistance) {
+                bestDistance = totalDist;
+                bestItinerary = tour;
+            }
+
+            for (int i = 1; i < (int)tour.size(); i++) {
+                int u = tour[i - 1];
+                int v = tour[i];
+                pheromone[u][v] += 10.0 / totalDist;
+                pheromone[v][u] += 10.0 / totalDist;
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.85);
+            }
+        }
+    }
+
+    cout << "Optimized Tourist Itinerary (0 = Hotel, 1-8 = Attractions):\n";
+    for (int i = 0; i < (int)bestItinerary.size(); i++) {
+        cout << bestItinerary[i];
+        if (i + 1 < (int)bestItinerary.size()) cout << " -> ";
+    }
+    cout << "\nShortest Total Distance: " << bestDistance << " km\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 9x9 symmetric distance matrix covering the hotel (node 0) and 8 tourist attractions (nodes 1-8) is initialized inside the program.
+
+4. Output:
+Optimized Tourist Itinerary (0 = Hotel, 1-8 = Attractions):
+0 -> 2 -> 3 -> 5 -> 7 -> 8 -> 6 -> 4 -> 1 -> 0
+Shortest Total Distance: 78 km
+
+5. Summary / Explanation of Code and Working:
+Node 0 represents the hotel and nodes 1-8 represent the tourist attractions. Ants construct closed round-trip itineraries guided by pheromone levels and inverse distances, discovering the shortest sightseeing sequence.

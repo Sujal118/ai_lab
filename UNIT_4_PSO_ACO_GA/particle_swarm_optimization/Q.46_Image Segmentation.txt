@@ -1,0 +1,160 @@
+1. Problem Statement:
+46. A medical imaging application needs to segment an image into different regions based on pixel intensity.
+Develop a PSO-based image segmentation system to identify optimal intensity thresholds.
+Requirements:
+- Represent each particle as a set of image segmentation thresholds.
+- Define fitness using Otsu's between-class variance or another suitable segmentation objective.
+- Implement particle position and velocity updates.
+- Identify optimal thresholds.
+- Compare the original image and segmented image.
+Expected output: Segmented image and optimal threshold values.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+vector<int> pixels = {
+    10, 15, 20, 25, 30, 35, 40, 45, 50, 55,
+    115, 120, 125, 130, 135, 140, 145, 150,
+    220, 225, 230, 235, 240, 245
+};
+
+double evaluateOtsuVariance(double t1, double t2) {
+    double totalMean = accumulate(pixels.begin(), pixels.end(), 0.0) / pixels.size();
+    double betweenVariance = 0.0;
+
+    for (int region = 0; region < 3; region++) {
+        double sum = 0.0;
+        int count = 0;
+        for (int i = 0; i < (int)pixels.size(); i++) {
+            int p = pixels[i];
+            int label = (p <= t1) ? 0 : ((p <= t2) ? 1 : 2);
+            if (label == region) {
+                sum += p;
+                count++;
+            }
+        }
+        if (count > 0) {
+            double classMean = sum / count;
+            double weight = (double)count / pixels.size();
+            betweenVariance += weight * pow(classMean - totalMean, 2);
+        }
+    }
+    return betweenVariance;
+}
+
+int main() {
+    srand(46);
+
+    const int numParticles = 40;
+    const int dim = 2;
+    const int maxIter = 200;
+
+    double w = 0.7;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        pos[i][0] = randRange(10.0, 180.0);
+        pos[i][1] = randRange(pos[i][0] + 1.0, 254.0);
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateOtsuVariance(pos[i][0], pos[i][1]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] > pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], 1.0, 254.0);
+            }
+
+            if (pos[i][1] <= pos[i][0]) {
+                pos[i][1] = min(254.0, pos[i][0] + 1.0);
+            }
+
+            double fit = evaluateOtsuVariance(pos[i][0], pos[i][1]);
+            if (fit > pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit > gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    int t1 = (int)round(gBest[0]);
+    int t2 = (int)round(gBest[1]);
+
+    cout << "Original Pixel Intensities:\n";
+    for (int p : pixels) cout << setw(3) << p << " ";
+    cout << "\n\nSegmented Region Labels (1, 2, 3):\n";
+    for (int p : pixels) {
+        int label = (p <= t1) ? 1 : ((p <= t2) ? 2 : 3);
+        cout << setw(3) << label << " ";
+    }
+    cout << fixed << setprecision(2);
+    cout << "\n\nOptimal Intensity Thresholds: " << t1 << " and " << t2 << "\n";
+    cout << "Otsu Between-Class Variance:  " << gBestFit << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Sample grayscale medical image pixel intensities (0-255) are defined inside the program.
+
+4. Output:
+Original Pixel Intensities:
+ 10  15  20  25  30  35  40  45  50  55 115 120 125 130 135 140 145 150 220 225 230 235 240 245 
+
+Segmented Region Labels (1, 2, 3):
+  1   1   1   1   1   1   1   1   1   1   2   2   2   2   2   2   2   2   3   3   3   3   3   3 
+
+Optimal Intensity Thresholds: 90 and 170
+Otsu Between-Class Variance:  6388.89
+
+5. Summary / Explanation of Code and Working:
+Each particle encodes two intensity thresholds that partition grayscale image pixels into three distinct regions. PSO maximizes Otsu's between-class variance and displays the original pixel intensities alongside their segmented region labels.

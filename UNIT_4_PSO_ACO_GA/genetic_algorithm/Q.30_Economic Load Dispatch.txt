@@ -1,0 +1,141 @@
+1. Problem Statement:
+30. A power generation company operates five generators with different generation capacities and operating costs. The objective is to determine the generation output of each generator to satisfy a specified electricity demand while minimizing the total generation cost.
+Develop a Genetic Algorithm for economic load dispatch.
+Requirements:
+- Represent generator outputs as chromosomes.
+- Define fitness based on total generation cost.
+- Ensure that total generation meets the required demand.
+- Consider generator capacity constraints.
+- Generate the minimum-cost generation schedule.
+Expected output: Optimal generator output and total generation cost.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_GEN = 5;
+double aCoeff[NUM_GEN] = {0.003, 0.0025, 0.004, 0.0035, 0.0028};
+double bCoeff[NUM_GEN] = {5.3, 5.5, 5.0, 5.2, 5.4};
+double cCoeff[NUM_GEN] = {100.0, 120.0, 90.0, 110.0, 105.0};
+
+int minCap[NUM_GEN] = {20, 20, 10, 15, 10};
+int maxCap[NUM_GEN] = {100, 90, 80, 85, 75};
+double targetDemand = 250.0;
+
+double fuelCostOnly(const vector<int>& power) {
+    double cost = 0.0;
+    for (int i = 0; i < NUM_GEN; i++) {
+        cost += aCoeff[i] * power[i] * power[i] + bCoeff[i] * power[i] + cCoeff[i];
+    }
+    return cost;
+}
+
+double fitnessCost(const vector<int>& power) {
+    double totalGen = 0.0;
+    for (int i = 0; i < NUM_GEN; i++) {
+        totalGen += power[i];
+    }
+    return fuelCostOnly(power) + 1000.0 * fabs(totalGen - targetDemand);
+}
+
+int main() {
+    srand(42);
+
+    int popSize = 160;
+    int generations = 600;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_GEN));
+    for (int i = 0; i < popSize; i++) {
+        for (int g = 0; g < NUM_GEN; g++) {
+            pop[i][g] = randint(minCap[g], maxCap[g]);
+        }
+    }
+
+    vector<int> bestSchedule = pop[0];
+    double bestFitness = fitnessCost(bestSchedule);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return fitnessCost(a) < fitnessCost(b);
+        });
+
+        double currentFit = fitnessCost(pop[0]);
+        if (currentFit < bestFitness) {
+            bestFitness = currentFit;
+            bestSchedule = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (fitnessCost(pop[a]) < fitnessCost(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (fitnessCost(pop[c]) < fitnessCost(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child(NUM_GEN);
+            for (int g = 0; g < NUM_GEN; g++) {
+                child[g] = (rand01() < 0.5) ? p1[g] : p2[g];
+            }
+
+            if (rand01() < 0.35) {
+                int g = randint(0, NUM_GEN - 1);
+                child[g] = randint(minCap[g], maxCap[g]);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    double totalGen = 0.0;
+    cout << fixed << setprecision(2);
+    cout << "Optimal Generator Outputs:\n";
+    for (int g = 0; g < NUM_GEN; g++) {
+        cout << "Generator " << g + 1 << ": " << bestSchedule[g]
+             << " MW (Limits: " << minCap[g] << "-" << maxCap[g] << " MW)\n";
+        totalGen += bestSchedule[g];
+    }
+    cout << "Total Power Generated: " << totalGen << " MW (Demand: " << targetDemand << " MW)\n";
+    cout << "Minimum Generation Cost: $" << fuelCostOnly(bestSchedule) << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Quadratic cost coefficients, generator capacity limits, and the 250 MW electricity demand are defined inside the program.
+
+4. Output:
+Optimal Generator Outputs:
+Generator 1: 53 MW (Limits: 20-100 MW)
+Generator 2: 23 MW (Limits: 20-90 MW)
+Generator 3: 77 MW (Limits: 10-80 MW)
+Generator 4: 59 MW (Limits: 15-85 MW)
+Generator 5: 38 MW (Limits: 10-75 MW)
+Total Power Generated: 250.00 MW (Demand: 250.00 MW)
+Minimum Generation Cost: $1879.09
+
+5. Summary / Explanation of Code and Working:
+Each gene stores the MW output of one of the 5 generators within its capacity limits. The Genetic Algorithm minimizes total quadratic fuel cost while enforcing the 250 MW power demand through a heavy mismatch penalty.

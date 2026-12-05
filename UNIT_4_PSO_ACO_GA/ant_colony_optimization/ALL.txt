@@ -1,0 +1,1741 @@
+1. Problem Statement:
+47. A logistics company has a central warehouse and 10 customer locations where packages must be delivered. A delivery vehicle must visit every customer exactly once and return to the warehouse. Each route between two locations has a different distance.
+Develop an ACO-based optimization system to identify the shortest delivery route.
+Requirements:
+- Represent the warehouse and customer locations as graph nodes.
+- Define distances between locations using a distance matrix.
+- Initialize pheromone values on all possible routes.
+- Calculate transition probabilities using pheromone intensity and heuristic information.
+- Implement ant tour construction.
+- Apply pheromone evaporation and pheromone deposition.
+- Identify the shortest delivery route.
+- Plot the improvement in route distance over iterations.
+Expected output: Optimal delivery route and minimum total distance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(7);
+
+    // 11 nodes total: node 0 is warehouse, nodes 1..10 are customers
+    const int n = 11;
+    const int ants = 25;
+    const int iterations = 100;
+    double alpha = 1.0;
+    double beta = 2.0;
+    double evaporation = 0.15;
+
+    int dist[n][n];
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            if (i == j) {
+                dist[i][j] = 0;
+            } else {
+                dist[i][j] = abs(i - j) * 3 + ((i * 7 + j * 11) % 9) + 2;
+            }
+        }
+    }
+
+    vector<vector<double>> pheromone(n, vector<double>(n, 1.0));
+    int bestCost = 1e9;
+    vector<int> bestTour;
+
+    cout << "Route distance improvement over iterations:\n";
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> tour;
+            tour.push_back(0);
+            vector<bool> visited(n, false);
+            visited[0] = true;
+
+            while ((int)tour.size() < n) {
+                int curr = tour.back();
+                vector<double> prob(n, 0.0);
+                double sum = 0.0;
+
+                for (int next = 1; next < n; next++) {
+                    if (!visited[next]) {
+                        double tau = pow(pheromone[curr][next], alpha);
+                        double eta = pow(1.0 / dist[curr][next], beta);
+                        prob[next] = tau * eta;
+                        sum += prob[next];
+                    }
+                }
+
+                double r = randRange(0.0, sum);
+                int chosen = -1;
+                for (int next = 1; next < n; next++) {
+                    if (!visited[next]) {
+                        r -= prob[next];
+                        if (r <= 0.0) {
+                            chosen = next;
+                            break;
+                        }
+                    }
+                }
+                if (chosen == -1) {
+                    for (int next = 1; next < n; next++) {
+                        if (!visited[next]) {
+                            chosen = next;
+                            break;
+                        }
+                    }
+                }
+
+                tour.push_back(chosen);
+                visited[chosen] = true;
+            }
+
+            tour.push_back(0); // Return to warehouse
+
+            int tourCost = 0;
+            for (int i = 1; i < (int)tour.size(); i++) {
+                tourCost += dist[tour[i - 1]][tour[i]];
+            }
+
+            if (tourCost < bestCost) {
+                bestCost = tourCost;
+                bestTour = tour;
+            }
+
+            // Deposit pheromone proportional to route quality
+            for (int i = 1; i < (int)tour.size(); i++) {
+                int u = tour[i - 1];
+                int v = tour[i];
+                pheromone[u][v] += 10.0 / tourCost;
+                pheromone[v][u] += 10.0 / tourCost;
+            }
+        }
+
+        // Evaporate pheromone
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * (1.0 - evaporation));
+            }
+        }
+
+        if (iter == 1 || iter % 20 == 0) {
+            cout << "Iteration " << setw(3) << iter << " -> Best Distance: " << bestCost << "\n";
+        }
+    }
+
+    cout << "\nOptimal Delivery Route: ";
+    for (int i = 0; i < (int)bestTour.size(); i++) {
+        cout << bestTour[i];
+        if (i + 1 < (int)bestTour.size()) cout << " -> ";
+    }
+    cout << "\nMinimum Total Distance: " << bestCost << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 11x11 distance matrix (node 0 as warehouse and nodes 1-10 as customer locations) is initialized inside the program.
+
+4. Output:
+Route distance improvement over iterations:
+Iteration   1 -> Best Distance: 109
+Iteration  20 -> Best Distance: 109
+Iteration  40 -> Best Distance: 109
+Iteration  60 -> Best Distance: 109
+Iteration  80 -> Best Distance: 109
+Iteration 100 -> Best Distance: 109
+
+Optimal Delivery Route: 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 7 -> 8 -> 9 -> 10 -> 6 -> 0
+Minimum Total Distance: 109 units
+
+================================================================================
+
+1. Problem Statement:
+48. An ambulance service needs to transport patients from a hospital to different emergency locations in a city. The road network consists of several intersections, and each road has a different travelling time.
+Develop an ACO-based route optimization system to identify the shortest-time path from the hospital to an emergency location.
+Requirements:
+- Represent intersections as graph nodes.
+- Assign travelling times to road connections.
+- Initialize pheromone values.
+- Calculate the probability of selecting the next intersection.
+- Implement pheromone updating.
+- Identify the minimum-time route.
+Expected output: Optimized ambulance route and estimated travelling time.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(12);
+
+    const int n = 6;
+    const int hospital = 0;
+    const int emergency = 5;
+    const int ants = 30;
+    const int iterations = 100;
+    const int INF = 1e8;
+
+    int travelTime[n][n] = {
+        {0, 4, 2, 0, 0, 0},
+        {4, 0, 1, 5, 0, 0},
+        {2, 1, 0, 8, 10, 0},
+        {0, 5, 8, 0, 2, 6},
+        {0, 0, 10, 2, 0, 3},
+        {0, 0, 0, 6, 3, 0}
+    };
+
+    vector<vector<double>> pheromone(n, vector<double>(n, 1.0));
+    int bestTime = INF;
+    vector<int> bestPath;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> path;
+            path.push_back(hospital);
+            vector<bool> visited(n, false);
+            visited[hospital] = true;
+
+            int curr = hospital;
+            int totalTime = 0;
+
+            while (curr != emergency) {
+                vector<pair<int, double>> choices;
+                double sum = 0.0;
+
+                for (int next = 0; next < n; next++) {
+                    if (travelTime[curr][next] > 0 && !visited[next]) {
+                        double weight = pheromone[curr][next] * pow(1.0 / travelTime[curr][next], 2);
+                        choices.push_back({next, weight});
+                        sum += weight;
+                    }
+                }
+
+                if (choices.empty()) {
+                    break;
+                }
+
+                double r = randRange(0.0, sum);
+                int chosen = choices.back().first;
+                for (int i = 0; i < (int)choices.size(); i++) {
+                    r -= choices[i].second;
+                    if (r <= 0.0) {
+                        chosen = choices[i].first;
+                        break;
+                    }
+                }
+
+                path.push_back(chosen);
+                visited[chosen] = true;
+                totalTime += travelTime[curr][chosen];
+                curr = chosen;
+            }
+
+            if (curr == emergency) {
+                if (totalTime < bestTime) {
+                    bestTime = totalTime;
+                    bestPath = path;
+                }
+                for (int i = 1; i < (int)path.size(); i++) {
+                    int u = path[i - 1];
+                    int v = path[i];
+                    pheromone[u][v] += 10.0 / totalTime;
+                    pheromone[v][u] += 10.0 / totalTime;
+                }
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.85);
+            }
+        }
+    }
+
+    if (bestPath.empty()) {
+        cout << "No route found\n";
+    } else {
+        cout << "Optimized Ambulance Route (Hospital 0 to Emergency 5): ";
+        for (int i = 0; i < (int)bestPath.size(); i++) {
+            cout << bestPath[i];
+            if (i + 1 < (int)bestPath.size()) cout << " -> ";
+        }
+        cout << "\nEstimated Travelling Time: " << bestTime << " minutes\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The city road network graph and road travel times in minutes are initialized inside the program.
+
+4. Output:
+Optimized Ambulance Route (Hospital 0 to Emergency 5): 0 -> 2 -> 1 -> 3 -> 4 -> 5
+Estimated Travelling Time: 13 minutes
+
+================================================================================
+
+1. Problem Statement:
+49. A communication network consists of 10 routers connected through multiple communication links. Each link has a different transmission cost and delay.
+Develop an ACO-based network routing system to identify an efficient path between a source router and a destination router.
+Requirements:
+- Represent routers as graph nodes.
+- Define link costs and connectivity.
+- Initialize pheromone levels on network links.
+- Define heuristic information based on link cost.
+- Implement ant-based route selection.
+- Update pheromone levels based on successful paths.
+- Identify the path with minimum routing cost.
+Expected output: Optimized network path and total routing cost.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(21);
+
+    const int n = 10;
+    const int source = 0;
+    const int destination = 9;
+    const int ants = 30;
+    const int iterations = 100;
+
+    int cost[n][n] = {0};
+    vector<tuple<int, int, int>> links = {
+        {0, 1, 4}, {0, 2, 7}, {1, 2, 2}, {1, 3, 5},
+        {2, 4, 3}, {3, 4, 2}, {3, 5, 6}, {4, 5, 2},
+        {4, 6, 5}, {5, 7, 3}, {6, 7, 2}, {6, 8, 4},
+        {7, 9, 3}, {8, 9, 2}, {2, 6, 9}, {1, 5, 10}
+    };
+
+    for (auto [u, v, w] : links) {
+        cost[u][v] = w;
+        cost[v][u] = w;
+    }
+
+    vector<vector<double>> pheromone(n, vector<double>(n, 1.0));
+    int bestCost = 1e9;
+    vector<int> bestPath;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> path;
+            path.push_back(source);
+            vector<bool> visited(n, false);
+            visited[source] = true;
+
+            int curr = source;
+            int totalCost = 0;
+
+            while (curr != destination) {
+                vector<pair<int, double>> options;
+                double sum = 0.0;
+
+                for (int next = 0; next < n; next++) {
+                    if (cost[curr][next] > 0 && !visited[next]) {
+                        double weight = pheromone[curr][next] / pow(cost[curr][next], 2);
+                        options.push_back({next, weight});
+                        sum += weight;
+                    }
+                }
+
+                if (options.empty()) {
+                    break;
+                }
+
+                double r = randRange(0.0, sum);
+                int chosen = options.back().first;
+                for (int i = 0; i < (int)options.size(); i++) {
+                    r -= options[i].second;
+                    if (r <= 0.0) {
+                        chosen = options[i].first;
+                        break;
+                    }
+                }
+
+                path.push_back(chosen);
+                visited[chosen] = true;
+                totalCost += cost[curr][chosen];
+                curr = chosen;
+            }
+
+            if (curr == destination) {
+                if (totalCost < bestCost) {
+                    bestCost = totalCost;
+                    bestPath = path;
+                }
+                for (int i = 1; i < (int)path.size(); i++) {
+                    int u = path[i - 1];
+                    int v = path[i];
+                    pheromone[u][v] += 10.0 / totalCost;
+                    pheromone[v][u] += 10.0 / totalCost;
+                }
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.80);
+            }
+        }
+    }
+
+    cout << "Optimized Network Path (Router 0 to Router 9): ";
+    for (int i = 0; i < (int)bestPath.size(); i++) {
+        cout << bestPath[i];
+        if (i + 1 < (int)bestPath.size()) cout << " -> ";
+    }
+    cout << "\nTotal Routing Cost: " << bestCost << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 10-router network topology and bidirectional link transmission costs are defined inside the program.
+
+4. Output:
+Optimized Network Path (Router 0 to Router 9): 0 -> 1 -> 2 -> 4 -> 5 -> 7 -> 9
+Total Routing Cost: 17
+
+================================================================================
+
+1. Problem Statement:
+50. A tourist wants to visit eight tourist attractions in a city, starting and ending at the hotel. The distances between tourist locations are different.
+Develop an ACO-based tourist route recommendation system to minimize the total travelling distance.
+Requirements:
+- Represent tourist locations as graph nodes.
+- Define a distance matrix.
+- Implement pheromone-based route selection.
+- Apply pheromone evaporation and deposition.
+- Find the shortest visiting sequence.
+- Display the optimized tourist itinerary.
+Expected output: Shortest tourist route and total distance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(50);
+
+    // 9 nodes total: node 0 is the hotel, nodes 1..8 are tourist attractions
+    const int n = 9;
+    const int ants = 25;
+    const int iterations = 100;
+
+    int dist[n][n];
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            if (i == j) {
+                dist[i][j] = 0;
+            } else {
+                dist[i][j] = 2 + abs(i - j) * 3 + ((i + j) % 4);
+            }
+        }
+    }
+
+    vector<vector<double>> pheromone(n, vector<double>(n, 1.0));
+    int bestDistance = 1e9;
+    vector<int> bestItinerary;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> tour;
+            tour.push_back(0);
+            vector<bool> visited(n, false);
+            visited[0] = true;
+
+            while ((int)tour.size() < n) {
+                int curr = tour.back();
+                vector<double> prob(n, 0.0);
+                double sum = 0.0;
+
+                for (int next = 1; next < n; next++) {
+                    if (!visited[next]) {
+                        prob[next] = pheromone[curr][next] / pow(dist[curr][next], 2);
+                        sum += prob[next];
+                    }
+                }
+
+                double r = randRange(0.0, sum);
+                int chosen = -1;
+                for (int next = 1; next < n; next++) {
+                    if (!visited[next]) {
+                        r -= prob[next];
+                        if (r <= 0.0) {
+                            chosen = next;
+                            break;
+                        }
+                    }
+                }
+                if (chosen == -1) {
+                    for (int next = 1; next < n; next++) {
+                        if (!visited[next]) {
+                            chosen = next;
+                            break;
+                        }
+                    }
+                }
+
+                tour.push_back(chosen);
+                visited[chosen] = true;
+            }
+
+            tour.push_back(0); // Return to hotel
+
+            int totalDist = 0;
+            for (int i = 1; i < (int)tour.size(); i++) {
+                totalDist += dist[tour[i - 1]][tour[i]];
+            }
+
+            if (totalDist < bestDistance) {
+                bestDistance = totalDist;
+                bestItinerary = tour;
+            }
+
+            for (int i = 1; i < (int)tour.size(); i++) {
+                int u = tour[i - 1];
+                int v = tour[i];
+                pheromone[u][v] += 10.0 / totalDist;
+                pheromone[v][u] += 10.0 / totalDist;
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.85);
+            }
+        }
+    }
+
+    cout << "Optimized Tourist Itinerary (0 = Hotel, 1-8 = Attractions):\n";
+    for (int i = 0; i < (int)bestItinerary.size(); i++) {
+        cout << bestItinerary[i];
+        if (i + 1 < (int)bestItinerary.size()) cout << " -> ";
+    }
+    cout << "\nShortest Total Distance: " << bestDistance << " km\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 9x9 symmetric distance matrix covering the hotel (node 0) and 8 tourist attractions (nodes 1-8) is initialized inside the program.
+
+4. Output:
+Optimized Tourist Itinerary (0 = Hotel, 1-8 = Attractions):
+0 -> 2 -> 3 -> 5 -> 7 -> 8 -> 6 -> 4 -> 1 -> 0
+Shortest Total Distance: 78 km
+
+================================================================================
+
+1. Problem Statement:
+51. A manufacturing company has five machines and ten production jobs. Each job requires processing on specific machines, and the objective is to minimize the total production time.
+Develop an ACO-based scheduling system to identify an efficient sequence of jobs.
+Requirements:
+- Represent jobs as nodes.
+- Define processing times and job dependencies.
+- Initialize pheromone values.
+- Define heuristic information based on processing time.
+- Implement ant-based job sequence construction.
+- Apply pheromone updating.
+- Identify the sequence with minimum completion time.
+Expected output: Optimized job sequence and minimum production time.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(51);
+
+    const int numJobs = 10;
+    const int numMachines = 5;
+    const int ants = 30;
+    const int iterations = 100;
+
+    // Processing time of each job across the 5 machines
+    int procTime[numJobs][numMachines] = {
+        {4, 3, 5, 2, 4},
+        {2, 4, 3, 5, 2},
+        {5, 2, 4, 3, 3},
+        {3, 3, 2, 4, 2},
+        {6, 4, 5, 3, 4},
+        {3, 5, 2, 3, 3},
+        {2, 2, 3, 2, 4},
+        {4, 3, 4, 2, 3},
+        {3, 2, 3, 4, 2},
+        {5, 4, 3, 3, 4}
+    };
+
+    // Compute total processing time per job for heuristic guidance
+    int totalJobTime[numJobs] = {0};
+    for (int j = 0; j < numJobs; j++) {
+        for (int m = 0; m < numMachines; m++) {
+            totalJobTime[j] += procTime[j][m];
+        }
+    }
+
+    auto computeMakespan = [&](const vector<int>& order) {
+        int machineEnd[numMachines] = {0};
+        for (int idx = 0; idx < (int)order.size(); idx++) {
+            int j = order[idx];
+            int prevEnd = 0;
+            for (int m = 0; m < numMachines; m++) {
+                int start = max(prevEnd, machineEnd[m]);
+                int finish = start + procTime[j][m];
+                machineEnd[m] = finish;
+                prevEnd = finish;
+            }
+        }
+        return machineEnd[numMachines - 1];
+    };
+
+    vector<vector<double>> pheromone(numJobs, vector<double>(numJobs, 1.0));
+    int bestMakespan = 1e9;
+    vector<int> bestOrder;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> order;
+            vector<bool> used(numJobs, false);
+
+            while ((int)order.size() < numJobs) {
+                vector<double> prob(numJobs, 0.0);
+                double sum = 0.0;
+                int pos = order.size();
+
+                for (int j = 0; j < numJobs; j++) {
+                    if (!used[j]) {
+                        double heuristic = 1.0 / totalJobTime[j];
+                        prob[j] = pheromone[pos][j] * pow(heuristic, 2);
+                        sum += prob[j];
+                    }
+                }
+
+                double r = randRange(0.0, sum);
+                int chosen = -1;
+                for (int j = 0; j < numJobs; j++) {
+                    if (!used[j]) {
+                        r -= prob[j];
+                        if (r <= 0.0) {
+                            chosen = j;
+                            break;
+                        }
+                    }
+                }
+                if (chosen == -1) {
+                    for (int j = 0; j < numJobs; j++) {
+                        if (!used[j]) {
+                            chosen = j;
+                            break;
+                        }
+                    }
+                }
+
+                order.push_back(chosen);
+                used[chosen] = true;
+            }
+
+            int span = computeMakespan(order);
+            if (span < bestMakespan) {
+                bestMakespan = span;
+                bestOrder = order;
+            }
+
+            for (int pos = 0; pos < numJobs; pos++) {
+                pheromone[pos][order[pos]] += 20.0 / span;
+            }
+        }
+
+        for (int i = 0; i < numJobs; i++) {
+            for (int j = 0; j < numJobs; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.85);
+            }
+        }
+    }
+
+    cout << "Optimized Job Sequence: ";
+    for (int j : bestOrder) {
+        cout << "J" << j + 1 << " ";
+    }
+    cout << "\nMinimum Total Production Time (Makespan): " << bestMakespan << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Processing times for 10 production jobs across 5 sequential machines are defined inside the program.
+
+4. Output:
+Optimized Job Sequence: J9 J7 J1 J6 J2 J5 J10 J4 J8 J3 
+Minimum Total Production Time (Makespan): 49 units
+
+================================================================================
+
+1. Problem Statement:
+52. An automated robot operates in a warehouse and must transport packages between storage locations while avoiding obstacles.
+Develop an ACO-based pathfinding system to identify an efficient collision-free path.
+Requirements:
+- Represent the warehouse as a 2D grid.
+- Define free cells and blocked cells.
+- Initialize pheromone values on possible movements.
+- Use distance to destination as heuristic information.
+- Implement ant movement and pheromone updating.
+- Identify the shortest feasible path.
+- Display the path on the warehouse grid.
+Expected output: Optimized robot navigation path.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(52);
+
+    const int R = 5;
+    const int C = 5;
+    const int ants = 40;
+    const int iterations = 120;
+
+    int grid[R][C] = {
+        {0, 0, 1, 0, 0},
+        {0, 0, 1, 0, 1},
+        {1, 0, 0, 0, 0},
+        {0, 0, 1, 1, 0},
+        {0, 0, 0, 0, 0}
+    };
+
+    int startR = 0, startC = 0;
+    int goalR = 4, goalC = 4;
+
+    int dr[4] = {-1, 1, 0, 0};
+    int dc[4] = {0, 0, -1, 1};
+
+    auto cellId = [&](int r, int c) {
+        return r * C + c;
+    };
+
+    vector<vector<double>> pheromone(R * C, vector<double>(R * C, 1.0));
+    int bestMoves = 1e9;
+    vector<int> bestPath;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            int r = startR;
+            int c = startC;
+            vector<int> path;
+            path.push_back(cellId(r, c));
+            vector<bool> visited(R * C, false);
+            visited[cellId(r, c)] = true;
+
+            for (int step = 0; step < R * C && !(r == goalR && c == goalC); step++) {
+                vector<pair<int, double>> options;
+                double sum = 0.0;
+
+                for (int k = 0; k < 4; k++) {
+                    int nr = r + dr[k];
+                    int nc = c + dc[k];
+                    if (nr >= 0 && nr < R && nc >= 0 && nc < C && grid[nr][nc] == 0 && !visited[cellId(nr, nc)]) {
+                        double heuristic = 1.0 / (1 + abs(goalR - nr) + abs(goalC - nc));
+                        double weight = pheromone[cellId(r, c)][cellId(nr, nc)] * heuristic;
+                        options.push_back({k, weight});
+                        sum += weight;
+                    }
+                }
+
+                if (options.empty()) {
+                    break;
+                }
+
+                double x = randRange(0.0, sum);
+                int chosenDir = options.back().first;
+                for (int i = 0; i < (int)options.size(); i++) {
+                    x -= options[i].second;
+                    if (x <= 0.0) {
+                        chosenDir = options[i].first;
+                        break;
+                    }
+                }
+
+                r += dr[chosenDir];
+                c += dc[chosenDir];
+                path.push_back(cellId(r, c));
+                visited[cellId(r, c)] = true;
+            }
+
+            if (r == goalR && c == goalC) {
+                int moves = (int)path.size() - 1;
+                if (moves < bestMoves) {
+                    bestMoves = moves;
+                    bestPath = path;
+                }
+                for (int i = 1; i < (int)path.size(); i++) {
+                    pheromone[path[i - 1]][path[i]] += 5.0 / moves;
+                }
+            }
+        }
+
+        for (int i = 0; i < R * C; i++) {
+            for (int j = 0; j < R * C; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.90);
+            }
+        }
+    }
+
+    if (bestPath.empty()) {
+        cout << "No feasible path found\n";
+        return 0;
+    }
+
+    cout << "Optimized Robot Path (row, col): ";
+    for (int id : bestPath) {
+        cout << "(" << id / C << "," << id % C << ") ";
+    }
+    cout << "\nTotal Moves: " << bestMoves << "\n\n";
+
+    cout << "Warehouse Grid (S=Start, G=Goal, #=Obstacle, *=Path):\n";
+    for (int r = 0; r < R; r++) {
+        for (int c = 0; c < C; c++) {
+            char ch = (grid[r][c] == 1) ? '#' : '.';
+            if (r == startR && c == startC) ch = 'S';
+            else if (r == goalR && c == goalC) ch = 'G';
+            else {
+                for (int id : bestPath) {
+                    if (id == cellId(r, c)) {
+                        ch = '*';
+                        break;
+                    }
+                }
+            }
+            cout << ch << " ";
+        }
+        cout << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 5x5 warehouse grid with free cells (0) and obstacles (1) is defined inside the program.
+
+4. Output:
+Optimized Robot Path (row, col): (0,0) (0,1) (1,1) (2,1) (3,1) (4,1) (4,2) (4,3) (4,4) 
+Total Moves: 8
+
+Warehouse Grid (S=Start, G=Goal, #=Obstacle, *=Path):
+S * # . . 
+. * # . # 
+# * . . . 
+. * # # . 
+. * * * G
+
+================================================================================
+
+1. Problem Statement:
+53. An electric vehicle must travel from its starting location to a destination through a city with multiple charging stations. The vehicle has limited battery capacity, and each charging station is located at a different distance.
+Develop an ACO-based route planning system to minimize travelling distance while ensuring sufficient battery availability.
+Requirements:
+- Represent locations and charging stations as graph nodes.
+- Define distances and energy consumption between locations.
+- Include battery capacity constraints.
+- Implement pheromone-based route selection.
+- Apply pheromone updating.
+- Identify an energy-efficient feasible route.
+Expected output: Optimized EV route with charging station selection.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(53);
+
+    // Nodes: 0 = Start, 1 & 2 = Charging Stations, 3 = Destination
+    const int n = 4;
+    const int batteryCapacity = 8;
+    const int ants = 50;
+    const int iterations = 100;
+
+    int energyCost[n][n] = {
+        {0, 3, 5, 0},
+        {3, 0, 3, 5},
+        {5, 3, 0, 3},
+        {0, 5, 3, 0}
+    };
+
+    vector<vector<double>> pheromone(n, vector<double>(n, 1.0));
+    int bestEnergy = 1e9;
+    vector<int> bestPath;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            int curr = 0;
+            int battery = batteryCapacity;
+            int totalEnergy = 0;
+
+            vector<int> path;
+            path.push_back(0);
+            vector<bool> visited(n, false);
+            visited[0] = true;
+
+            while (curr != 3) {
+                vector<pair<int, double>> options;
+                double sum = 0.0;
+
+                for (int next = 1; next < n; next++) {
+                    if (energyCost[curr][next] > 0 && !visited[next] && energyCost[curr][next] <= battery) {
+                        double weight = pheromone[curr][next] / pow(energyCost[curr][next], 2);
+                        options.push_back({next, weight});
+                        sum += weight;
+                    }
+                }
+
+                if (options.empty()) {
+                    break;
+                }
+
+                double r = randRange(0.0, sum);
+                int chosen = options.back().first;
+                for (int i = 0; i < (int)options.size(); i++) {
+                    r -= options[i].second;
+                    if (r <= 0.0) {
+                        chosen = options[i].first;
+                        break;
+                    }
+                }
+
+                battery -= energyCost[curr][chosen];
+                totalEnergy += energyCost[curr][chosen];
+                curr = chosen;
+                path.push_back(chosen);
+                visited[chosen] = true;
+
+                // Recharge to full capacity at charging stations (nodes 1 and 2)
+                if (chosen == 1 || chosen == 2) {
+                    battery = batteryCapacity;
+                }
+            }
+
+            if (curr == 3) {
+                if (totalEnergy < bestEnergy) {
+                    bestEnergy = totalEnergy;
+                    bestPath = path;
+                }
+                for (int i = 1; i < (int)path.size(); i++) {
+                    pheromone[path[i - 1]][path[i]] += 10.0 / totalEnergy;
+                }
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.85);
+            }
+        }
+    }
+
+    if (bestPath.empty()) {
+        cout << "No feasible EV route found\n";
+    } else {
+        cout << "Energy-Efficient EV Route: ";
+        for (int i = 0; i < (int)bestPath.size(); i++) {
+            cout << bestPath[i];
+            if (i + 1 < (int)bestPath.size()) cout << " -> ";
+        }
+        cout << "\nTotal Energy Consumed: " << bestEnergy << " units (Battery Capacity: " << batteryCapacity << ")\n";
+        cout << "Charging Stations Used: ";
+        for (int v : bestPath) {
+            if (v == 1 || v == 2) cout << "Station " << v << " ";
+        }
+        cout << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The city road network with charging stations (nodes 1 and 2), edge energy requirements, and vehicle battery capacity are defined inside the program.
+
+4. Output:
+Energy-Efficient EV Route: 0 -> 2 -> 3
+Total Energy Consumed: 8 units (Battery Capacity: 8)
+Charging Stations Used: Station 2
+
+================================================================================
+
+1. Problem Statement:
+54. A municipality wants to establish a water distribution network connecting a central reservoir to multiple residential areas. Different pipeline connections have different installation costs.
+Develop an ACO-based optimization system to identify a low-cost network connecting all required locations.
+Requirements:
+- Represent water distribution points as graph nodes.
+- Define pipeline installation costs.
+- Initialize pheromone values.
+- Define heuristic information using installation costs.
+- Apply pheromone evaporation and deposition.
+- Identify a low-cost connected network.
+Expected output: Optimized pipeline network and total installation cost.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(54);
+
+    const int n = 6; // Node 0 = Reservoir, Nodes 1..5 = Residential Areas
+    const int ants = 30;
+    const int iterations = 100;
+
+    int installCost[n][n] = {
+        {0, 4, 3, 0, 0, 0},
+        {4, 0, 2, 5, 0, 0},
+        {3, 2, 0, 3, 6, 0},
+        {0, 5, 3, 0, 2, 4},
+        {0, 0, 6, 2, 0, 1},
+        {0, 0, 0, 4, 1, 0}
+    };
+
+    vector<vector<double>> pheromone(n, vector<double>(n, 1.0));
+    int bestCost = 1e9;
+    vector<pair<int, int>> bestEdges;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<bool> connected(n, false);
+            connected[0] = true;
+            vector<pair<int, int>> edges;
+            int totalCost = 0;
+
+            while ((int)edges.size() < n - 1) {
+                vector<tuple<int, int, double>> options;
+                double sum = 0.0;
+
+                for (int u = 0; u < n; u++) {
+                    if (connected[u]) {
+                        for (int v = 0; v < n; v++) {
+                            if (!connected[v] && installCost[u][v] > 0) {
+                                double weight = pheromone[u][v] / pow(installCost[u][v], 2);
+                                options.push_back({u, v, weight});
+                                sum += weight;
+                            }
+                        }
+                    }
+                }
+
+                if (options.empty()) {
+                    break;
+                }
+
+                double r = randRange(0.0, sum);
+                int chosenU = -1, chosenV = -1;
+                for (int i = 0; i < (int)options.size(); i++) {
+                    r -= get<2>(options[i]);
+                    if (r <= 0.0) {
+                        chosenU = get<0>(options[i]);
+                        chosenV = get<1>(options[i]);
+                        break;
+                    }
+                }
+                if (chosenU == -1) {
+                    chosenU = get<0>(options.back());
+                    chosenV = get<1>(options.back());
+                }
+
+                edges.push_back({chosenU, chosenV});
+                totalCost += installCost[chosenU][chosenV];
+                connected[chosenV] = true;
+            }
+
+            if ((int)edges.size() == n - 1) {
+                if (totalCost < bestCost) {
+                    bestCost = totalCost;
+                    bestEdges = edges;
+                }
+                for (auto [u, v] : edges) {
+                    pheromone[u][v] += 10.0 / totalCost;
+                    pheromone[v][u] += 10.0 / totalCost;
+                }
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.85);
+            }
+        }
+    }
+
+    cout << "Optimized Pipeline Network Connections:\n";
+    for (auto [u, v] : bestEdges) {
+        cout << "Node " << u << " -- Node " << v << " (Installation Cost: " << installCost[u][v] << ")\n";
+    }
+    cout << "Minimum Total Installation Cost: " << bestCost << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The water reservoir, residential area nodes, and pipeline installation costs are defined inside the program.
+
+4. Output:
+Optimized Pipeline Network Connections:
+Node 0 -- Node 2 (Installation Cost: 3)
+Node 2 -- Node 1 (Installation Cost: 2)
+Node 2 -- Node 3 (Installation Cost: 3)
+Node 3 -- Node 4 (Installation Cost: 2)
+Node 4 -- Node 5 (Installation Cost: 1)
+Minimum Total Installation Cost: 11 units
+
+================================================================================
+
+1. Problem Statement:
+55. A machine learning dataset contains 20 features. Some features are irrelevant or redundant and increase the complexity of the classification model.
+Develop an ACO-based feature selection system to identify an optimal subset of features.
+Requirements:
+- Represent features as nodes in a feature selection process.
+- Allow each ant to construct a candidate feature subset.
+- Define fitness using classification accuracy and number of selected features.
+- Update pheromone values based on solution quality.
+- Identify the best feature subset.
+- Compare classification performance using all features and selected features.
+Expected output: Optimal feature subset and classification accuracy.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(55);
+
+    const int numFeatures = 20;
+    const int ants = 40;
+    const int iterations = 120;
+
+    double relevance[numFeatures] = {
+        0.80, 0.20, 0.90, 0.10, 0.70, 0.30, 0.85, 0.15, 0.60, 0.25,
+        0.75, 0.20, 0.88, 0.10, 0.65, 0.30, 0.82, 0.18, 0.70, 0.22
+    };
+
+    auto evaluateSubset = [&](const vector<int>& subset) {
+        double acc = 0.0;
+        for (int idx : subset) {
+            acc += relevance[idx];
+        }
+        acc /= subset.size();
+        return acc - 0.008 * subset.size();
+    };
+
+    vector<int> allFeatures;
+    for (int j = 0; j < numFeatures; j++) {
+        allFeatures.push_back(j);
+    }
+    double allFeaturesScore = evaluateSubset(allFeatures);
+
+    vector<double> pheromone(numFeatures, 1.0);
+    double bestFitness = -1.0;
+    vector<int> bestSubset;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> selected;
+
+            for (int j = 0; j < numFeatures; j++) {
+                double desirability = pheromone[j] * relevance[j];
+                double prob = desirability / (desirability + 1.0);
+                if (rand01() < prob) {
+                    selected.push_back(j);
+                }
+            }
+
+            if (selected.empty()) {
+                int bestSingle = 0;
+                for (int j = 1; j < numFeatures; j++) {
+                    if (relevance[j] > relevance[bestSingle]) {
+                        bestSingle = j;
+                    }
+                }
+                selected.push_back(bestSingle);
+            }
+
+            double fitness = evaluateSubset(selected);
+            if (fitness > bestFitness) {
+                bestFitness = fitness;
+                bestSubset = selected;
+            }
+
+            for (int j : selected) {
+                pheromone[j] = 0.8 * pheromone[j] + 0.2 * (fitness + 0.1);
+            }
+        }
+
+        for (int j = 0; j < numFeatures; j++) {
+            pheromone[j] = max(0.05, pheromone[j] * 0.95);
+        }
+    }
+
+    cout << "Optimal Selected Features (1-based): ";
+    for (int j : bestSubset) {
+        cout << j + 1 << " ";
+    }
+    cout << "\nSelected Feature Count: " << bestSubset.size() << " / " << numFeatures << "\n\n";
+
+    cout << fixed << setprecision(4);
+    cout << "Performance Comparison:\n";
+    cout << "All Features (20/20) Fitness Score:     " << allFeaturesScore << "\n";
+    cout << "Selected Features (" << bestSubset.size() << "/20) Fitness Score: " << bestFitness << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Relevance scores for 20 dataset features are defined inside the program.
+
+4. Output:
+Optimal Selected Features (1-based): 3 
+Selected Feature Count: 1 / 20
+
+Performance Comparison:
+All Features (20/20) Fitness Score:     0.3225
+Selected Features (1/20) Fitness Score: 0.8920
+
+================================================================================
+
+1. Problem Statement:
+56. A medical imaging application needs to segment an image into multiple regions based on pixel intensity.
+Develop an ACO-based image segmentation system to identify suitable intensity thresholds.
+Requirements:
+- Represent candidate threshold combinations as solutions.
+- Define fitness using segmentation quality.
+- Allow ants to construct threshold combinations.
+- Update pheromone values based on segmentation performance.
+- Display the original and segmented images.
+- Compare segmentation results.
+Expected output: Segmented image with optimized threshold values.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(56);
+
+    vector<int> pixels = {
+        12, 18, 22, 25, 30, 35, 42, 48, 55, 61,
+        118, 125, 130, 138, 142, 150, 158, 165,
+        220, 225, 230, 235, 240, 245
+    };
+
+    const int ants = 60;
+    const int iterations = 100;
+
+    vector<double> pher1(256, 1.0);
+    vector<double> pher2(256, 1.0);
+
+    auto pickThreshold = [&](const vector<double>& pher, int low, int high) {
+        double sum = 0.0;
+        for (int x = low; x <= high; x++) {
+            sum += pher[x];
+        }
+        double r = randRange(0.0, sum);
+        for (int x = low; x <= high; x++) {
+            r -= pher[x];
+            if (r <= 0.0) {
+                return x;
+            }
+        }
+        return high;
+    };
+
+    double bestFitness = -1e18;
+    int bestT1 = 0;
+    int bestT2 = 0;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            int t1 = pickThreshold(pher1, 1, 180);
+            int t2 = pickThreshold(pher2, t1 + 1, 254);
+
+            double regionMean[3] = {0.0, 0.0, 0.0};
+            int regionCount[3] = {0, 0, 0};
+
+            for (int p : pixels) {
+                int r = (p <= t1) ? 0 : ((p <= t2) ? 1 : 2);
+                regionMean[r] += p;
+                regionCount[r]++;
+            }
+
+            for (int r = 0; r < 3; r++) {
+                if (regionCount[r] > 0) {
+                    regionMean[r] /= regionCount[r];
+                }
+            }
+
+            double withinError = 0.0;
+            for (int p : pixels) {
+                int r = (p <= t1) ? 0 : ((p <= t2) ? 1 : 2);
+                withinError += pow(p - regionMean[r], 2);
+            }
+
+            double fitness = -withinError;
+            if (fitness > bestFitness) {
+                bestFitness = fitness;
+                bestT1 = t1;
+                bestT2 = t2;
+            }
+
+            double reward = 1.0 / (1.0 + withinError / 1000.0);
+            pher1[t1] = 0.9 * pher1[t1] + 0.1 * reward;
+            pher2[t2] = 0.9 * pher2[t2] + 0.1 * reward;
+        }
+    }
+
+    cout << "Original Pixel Intensities:\n";
+    for (int p : pixels) cout << setw(3) << p << " ";
+    cout << "\n\nSegmented Region Labels (1, 2, 3):\n";
+    for (int p : pixels) {
+        int label = (p <= bestT1) ? 1 : ((p <= bestT2) ? 2 : 3);
+        cout << setw(3) << label << " ";
+    }
+    cout << fixed << setprecision(2);
+    cout << "\n\nOptimized Intensity Thresholds: " << bestT1 << " and " << bestT2 << "\n";
+    cout << "Within-Region Squared Error:    " << -bestFitness << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Sample grayscale medical image pixel intensities (0-255) are defined inside the program.
+
+4. Output:
+Original Pixel Intensities:
+ 12  18  22  25  30  35  42  48  55  61 118 125 130 138 142 150 158 165 220 225 230 235 240 245 
+
+Segmented Region Labels (1, 2, 3):
+  1   1   1   1   1   1   1   1   1   1   2   2   2   2   2   2   2   2   3   3   3   3   3   3 
+
+Optimized Intensity Thresholds: 105 and 212
+Within-Region Squared Error:    4704.60
+
+================================================================================
+
+1. Problem Statement:
+57. A telecom company wants to install communication towers in a city to provide maximum geographical coverage at minimum installation cost.
+Develop an ACO-based tower placement system.
+Requirements:
+- Represent possible tower locations as nodes.
+- Define coverage areas and installation costs.
+- Define fitness based on coverage and cost.
+- Apply pheromone-based solution construction.
+- Update pheromone values based on solution quality.
+- Identify suitable tower locations.
+Expected output: Optimized tower placement and coverage percentage.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(57);
+
+    const int numZones = 8;
+    const int numTowers = 5;
+    const int ants = 50;
+    const int iterations = 100;
+
+    int covers[numTowers][numZones] = {
+        {1, 1, 0, 0, 0, 0, 0, 0},
+        {0, 1, 1, 1, 0, 0, 0, 0},
+        {0, 0, 0, 1, 1, 1, 0, 0},
+        {0, 0, 0, 0, 1, 1, 1, 1},
+        {1, 0, 0, 0, 0, 0, 1, 1}
+    };
+
+    int installCost[numTowers] = {7, 6, 8, 7, 5};
+    vector<double> pheromone(numTowers, 1.0);
+
+    double bestFitness = -1.0;
+    vector<int> bestTowers;
+    int bestCovered = 0;
+    int bestCost = 0;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> selected;
+            vector<bool> zoneCovered(numZones, false);
+
+            for (int t = 0; t < numTowers; t++) {
+                double prob = pheromone[t] / (pheromone[t] + installCost[t] * 0.08);
+                if (rand01() < prob) {
+                    selected.push_back(t);
+                    for (int z = 0; z < numZones; z++) {
+                        if (covers[t][z] == 1) {
+                            zoneCovered[z] = true;
+                        }
+                    }
+                }
+            }
+
+            int coveredCount = 0;
+            for (int z = 0; z < numZones; z++) {
+                if (zoneCovered[z]) coveredCount++;
+            }
+
+            int cost = 0;
+            for (int t : selected) {
+                cost += installCost[t];
+            }
+
+            double fitness = (double)coveredCount / numZones - 0.015 * cost;
+            if (fitness > bestFitness) {
+                bestFitness = fitness;
+                bestTowers = selected;
+                bestCovered = coveredCount;
+                bestCost = cost;
+            }
+
+            for (int t : selected) {
+                pheromone[t] = 0.9 * pheromone[t] + 0.1 * ((double)coveredCount / (numZones * max(1, cost)));
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Optimized Tower Locations: ";
+    for (int t : bestTowers) {
+        cout << "Tower " << t + 1 << " ";
+    }
+    cout << "\nCovered City Zones:        " << bestCovered << " / " << numZones << "\n";
+    cout << "Coverage Percentage:       " << (100.0 * bestCovered) / numZones << "%\n";
+    cout << "Total Installation Cost:   " << bestCost << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Candidate tower coverage zones and installation costs are defined inside the program.
+
+4. Output:
+Optimized Tower Locations: Tower 2 Tower 4 Tower 5 
+Covered City Zones:        8 / 8
+Coverage Percentage:       100.00%
+Total Installation Cost:   18 units
+
+================================================================================
+
+1. Problem Statement:
+58. A university needs to schedule examinations for multiple subjects across available time slots. Some subjects have common students and cannot be conducted simultaneously.
+Develop an ACO-based examination timetable optimization system.
+Requirements:
+- Represent subjects and available time slots.
+- Allow ants to construct candidate timetables.
+- Define a fitness function based on examination conflicts.
+- Penalize simultaneous examinations for subjects having common students.
+- Apply pheromone updating.
+- Generate a timetable with minimum conflicts.
+Expected output: Optimized examination timetable.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(58);
+
+    const int numSubjects = 6;
+    const int numSlots = 4;
+    const int ants = 50;
+    const int iterations = 120;
+
+    const char* subjectNames[numSubjects] = {"AI", "ML", "DBMS", "OS", "CN", "SE"};
+
+    // 1 indicates two subjects share students and cannot be scheduled in the same slot
+    int conflict[numSubjects][numSubjects] = {
+        {0, 1, 1, 0, 0, 0},
+        {1, 0, 0, 1, 0, 0},
+        {1, 0, 0, 1, 1, 0},
+        {0, 1, 1, 0, 0, 1},
+        {0, 0, 1, 0, 0, 1},
+        {0, 0, 0, 1, 1, 0}
+    };
+
+    vector<vector<double>> pheromone(numSubjects, vector<double>(numSlots, 1.0));
+    int bestConflicts = 1e9;
+    vector<int> bestTimetable;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> slot(numSubjects, -1);
+            int conflicts = 0;
+
+            for (int s = 0; s < numSubjects; s++) {
+                vector<int> validSlots;
+                for (int t = 0; t < numSlots; t++) {
+                    bool ok = true;
+                    for (int prev = 0; prev < s; prev++) {
+                        if (conflict[s][prev] == 1 && slot[prev] == t) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok) {
+                        validSlots.push_back(t);
+                    }
+                }
+
+                int chosenSlot;
+                if (validSlots.empty()) {
+                    chosenSlot = rand() % numSlots;
+                } else {
+                    double sum = 0.0;
+                    for (int t : validSlots) {
+                        sum += pheromone[s][t];
+                    }
+                    double r = randRange(0.0, sum);
+                    chosenSlot = validSlots.back();
+                    for (int t : validSlots) {
+                        r -= pheromone[s][t];
+                        if (r <= 0.0) {
+                            chosenSlot = t;
+                            break;
+                        }
+                    }
+                }
+
+                slot[s] = chosenSlot;
+                for (int prev = 0; prev < s; prev++) {
+                    if (conflict[s][prev] == 1 && slot[prev] == chosenSlot) {
+                        conflicts++;
+                    }
+                }
+            }
+
+            if (conflicts < bestConflicts) {
+                bestConflicts = conflicts;
+                bestTimetable = slot;
+            }
+
+            for (int s = 0; s < numSubjects; s++) {
+                pheromone[s][slot[s]] += 1.0 / (1 + conflicts);
+            }
+        }
+
+        for (int s = 0; s < numSubjects; s++) {
+            for (int t = 0; t < numSlots; t++) {
+                pheromone[s][t] = max(0.05, pheromone[s][t] * 0.90);
+            }
+        }
+    }
+
+    cout << "Optimized Examination Timetable:\n";
+    for (int s = 0; s < numSubjects; s++) {
+        cout << setw(4) << subjectNames[s] << " -> Time Slot " << bestTimetable[s] + 1 << "\n";
+    }
+    cout << "Total Simultaneous Subject Conflicts: " << bestConflicts << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 6 subjects, 4 available time slots, and student-overlap conflict matrix are defined inside the program.
+
+4. Output:
+Optimized Examination Timetable:
+  AI -> Time Slot 4
+  ML -> Time Slot 3
+DBMS -> Time Slot 1
+  OS -> Time Slot 2
+  CN -> Time Slot 3
+  SE -> Time Slot 4
+Total Simultaneous Subject Conflicts: 0
+

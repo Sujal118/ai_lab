@@ -1,0 +1,157 @@
+1. Problem Statement:
+32. A machine learning dataset contains 20 input features. Some features are irrelevant or redundant, and using all features may increase computational complexity.
+Develop a Genetic Algorithm to identify an optimal subset of features that maximizes classification accuracy while minimizing the number of selected features.
+Requirements:
+- Represent each chromosome using a binary string of length 20.
+- 1 indicates selected feature and 0 indicates excluded feature.
+- Define fitness using classification accuracy and feature count.
+- Apply selection, crossover and mutation.
+- Compare model performance using all features and selected features.
+Expected output: Optimal feature subset and classification performance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_FEATURES = 20;
+
+double featureGain[NUM_FEATURES] = {
+    0.09, 0.08, 0.07, 0.06, 0.05, 0.04, 0.03, 0.02, 0.01, 0.01,
+    0.08, 0.06, 0.04, 0.03, 0.02, 0.01, 0.01, 0.01, 0.01, 0.01
+};
+
+double redundancy[NUM_FEATURES][NUM_FEATURES];
+
+double evaluateSubset(const vector<int>& mask) {
+    double baseAccuracy = 0.50;
+    int selectedCount = 0;
+
+    for (int i = 0; i < NUM_FEATURES; i++) {
+        if (mask[i] == 1) {
+            baseAccuracy += featureGain[i];
+            selectedCount++;
+            for (int j = 0; j < i; j++) {
+                if (mask[j] == 1) {
+                    baseAccuracy -= redundancy[i][j];
+                }
+            }
+        }
+    }
+
+    // Fitness balances higher accuracy with fewer selected features
+    return baseAccuracy - 0.012 * selectedCount;
+}
+
+int main() {
+    srand(42);
+
+    for (int i = 0; i < NUM_FEATURES; i++) {
+        for (int j = 0; j < NUM_FEATURES; j++) {
+            redundancy[i][j] = (i != j && (i / 4) == (j / 4)) ? 0.025 : 0.0;
+        }
+    }
+
+    vector<int> allFeatures(NUM_FEATURES, 1);
+
+    int popSize = 140;
+    int generations = 400;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_FEATURES));
+    for (int i = 0; i < popSize; i++) {
+        for (int f = 0; f < NUM_FEATURES; f++) {
+            pop[i][f] = randint(0, 1);
+        }
+    }
+
+    vector<int> bestMask = pop[0];
+    double bestFitness = evaluateSubset(bestMask);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluateSubset(a) > evaluateSubset(b);
+        });
+
+        double currentFit = evaluateSubset(pop[0]);
+        if (currentFit > bestFitness) {
+            bestFitness = currentFit;
+            bestMask = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluateSubset(pop[a]) > evaluateSubset(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluateSubset(pop[c]) > evaluateSubset(pop[d])) ? pop[c] : pop[d];
+
+            // Uniform crossover
+            vector<int> child(NUM_FEATURES);
+            for (int f = 0; f < NUM_FEATURES; f++) {
+                child[f] = (rand01() < 0.5) ? p1[f] : p2[f];
+            }
+
+            // Bit-flip mutation
+            if (rand01() < 0.30) {
+                int f = randint(0, NUM_FEATURES - 1);
+                child[f] = 1 - child[f];
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    int count = 0;
+    cout << "Optimal Binary Chromosome: ";
+    for (int f = 0; f < NUM_FEATURES; f++) {
+        cout << bestMask[f] << " ";
+        if (bestMask[f] == 1) count++;
+    }
+    cout << "\nSelected Features (1-based): ";
+    for (int f = 0; f < NUM_FEATURES; f++) {
+        if (bestMask[f] == 1) cout << f + 1 << " ";
+    }
+    cout << "\n\nComparison:\n";
+    cout << fixed << setprecision(4);
+    cout << "All Features (20/20) Fitness Score:      " << evaluateSubset(allFeatures) << "\n";
+    cout << "Selected Features (" << count << "/20) Fitness Score: " << bestFitness << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Individual feature relevance gains and pairwise redundancy penalties for 20 features are defined inside the program.
+
+4. Output:
+Optimal Binary Chromosome: 1 1 1 0 1 1 0 0 0 0 1 1 1 0 0 0 0 0 0 0 
+Selected Features (1-based): 1 2 3 5 6 11 12 13 
+
+Comparison:
+All Features (20/20) Fitness Score:      0.2500
+Selected Features (8/20) Fitness Score: 0.7890
+
+5. Summary / Explanation of Code and Working:
+Each chromosome is a 20-bit binary vector where 1 selects a feature and 0 excludes it. Using uniform crossover and bit-flip mutation, the Genetic Algorithm selects a compact, non-redundant subset that achieves higher net performance than using all 20 features.

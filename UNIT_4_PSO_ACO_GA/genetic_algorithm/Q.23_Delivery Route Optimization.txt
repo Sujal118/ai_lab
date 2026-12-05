@@ -1,0 +1,171 @@
+1. Problem Statement:
+23. A logistics company has to deliver packages to 10 different customer locations from a central warehouse. The delivery vehicle must visit every customer exactly once and return to the warehouse. The objective is to minimize the total travelling distance.
+Develop a Genetic Algorithm to determine the optimal delivery route.
+Requirements:
+- Represent each chromosome as a permutation of customer locations.
+- Generate an initial population of random routes.
+- Define fitness based on total travelling distance.
+- Implement selection, crossover and mutation.
+- Use an appropriate permutation-based crossover operator.
+- Display the best route and minimum distance.
+- Plot the improvement in fitness over generations.
+Expected output: Optimized delivery route and total distance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+int distMatrix[11][11];
+
+double calculateDistance(const vector<int>& route) {
+    int total = 0;
+    int prev = 0; // Start at central warehouse (node 0)
+    for (int i = 0; i < (int)route.size(); i++) {
+        total += distMatrix[prev][route[i]];
+        prev = route[i];
+    }
+    total += distMatrix[prev][0]; // Return to warehouse
+    return (double)total;
+}
+
+// Order Crossover (OX) for valid customer route permutations
+vector<int> orderCrossover(const vector<int>& p1, const vector<int>& p2) {
+    int n = p1.size();
+    int l = randint(0, n - 1);
+    int r = randint(l, n - 1);
+
+    vector<int> child(n, -1);
+    for (int i = l; i <= r; i++) {
+        child[i] = p1[i];
+    }
+
+    int idx = (r + 1) % n;
+    for (int i = 0; i < n; i++) {
+        int city = p2[(r + 1 + i) % n];
+        if (find(child.begin(), child.end(), city) == child.end()) {
+            child[idx] = city;
+            idx = (idx + 1) % n;
+        }
+    }
+    return child;
+}
+
+int main() {
+    srand(42);
+
+    // Build symmetric distance matrix: 0 is warehouse, 1..10 are customers
+    for (int i = 0; i < 11; i++) {
+        for (int j = 0; j < 11; j++) {
+            if (i == j) {
+                distMatrix[i][j] = 0;
+            } else {
+                distMatrix[i][j] = abs(i - j) * 3 + ((i * 7 + j * 11) % 9) + 2;
+            }
+        }
+    }
+
+    vector<int> customers = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    int popSize = 100;
+    int generations = 300;
+
+    // Initialize random population of permutations
+    vector<vector<int>> pop(popSize, customers);
+    for (int i = 0; i < popSize; i++) {
+        for (int j = customers.size() - 1; j > 0; j--) {
+            int k = randint(0, j);
+            swap(pop[i][j], pop[i][k]);
+        }
+    }
+
+    vector<int> bestRoute = pop[0];
+    double bestDist = calculateDistance(bestRoute);
+
+    cout << "Fitness improvement over generations:\n";
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return calculateDistance(a) < calculateDistance(b);
+        });
+
+        double currentBest = calculateDistance(pop[0]);
+        if (currentBest < bestDist) {
+            bestDist = currentBest;
+            bestRoute = pop[0];
+        }
+
+        if (gen == 1 || gen % 50 == 0) {
+            cout << "Generation " << setw(3) << gen << " -> Best Distance: " << bestDist << "\n";
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]); // Elitism
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            // Tournament selection
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (calculateDistance(pop[a]) < calculateDistance(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (calculateDistance(pop[c]) < calculateDistance(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child = orderCrossover(p1, p2);
+
+            // Swap mutation
+            if (rand01() < 0.30) {
+                int i = randint(0, (int)child.size() - 1);
+                int j = randint(0, (int)child.size() - 1);
+                swap(child[i], child[j]);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "\nOptimized delivery route: 0 -> ";
+    for (int city : bestRoute) {
+        cout << city << " -> ";
+    }
+    cout << "0\n";
+    cout << "Minimum total distance: " << bestDist << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 11x11 distance matrix (node 0 as warehouse and nodes 1-10 as customer locations) is initialized inside the program.
+
+4. Output:
+Fitness improvement over generations:
+Generation   1 -> Best Distance: 145
+Generation  50 -> Best Distance: 115
+Generation 100 -> Best Distance: 115
+Generation 150 -> Best Distance: 115
+Generation 200 -> Best Distance: 115
+Generation 250 -> Best Distance: 115
+Generation 300 -> Best Distance: 115
+
+Optimized delivery route: 0 -> 1 -> 2 -> 7 -> 8 -> 9 -> 10 -> 6 -> 5 -> 3 -> 4 -> 0
+Minimum total distance: 115 units
+
+5. Summary / Explanation of Code and Working:
+Each chromosome is a permutation of the 10 customer locations. The Genetic Algorithm initializes random tours, applies tournament selection, Order Crossover (OX), and swap mutation with elitism, and prints the distance reduction across generations along with the shortest round-trip route.

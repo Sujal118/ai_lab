@@ -1,0 +1,147 @@
+1. Problem Statement:
+43. A researcher wants to improve the classification accuracy of a neural network by optimizing its hyperparameters.
+The parameters include learning rate, number of hidden neurons, batch size and number of hidden layers.
+Develop a PSO-based hyperparameter optimization system.
+Requirements:
+- Represent each particle as a hyperparameter combination.
+- Define fitness using validation accuracy or validation loss.
+- Initialize particle positions and velocities.
+- Update pBest and gBest.
+- Evaluate different hyperparameter combinations.
+- Compare the model performance before and after optimization.
+Expected output: Optimized hyperparameter combination and corresponding classification performance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+// Particle dimensions: [0]=learning_rate, [1]=hidden_neurons, [2]=batch_size, [3]=hidden_layers
+double evaluateValidationAccuracy(const vector<double>& hp) {
+    double lr = hp[0];
+    double neurons = hp[1];
+    double batch = hp[2];
+    double layers = hp[3];
+
+    double acc = 0.70
+               + 0.18 * exp(-pow(log10(lr) + 2.0, 2) / 0.5)
+               - 0.00001 * pow(neurons - 64.0, 2)
+               - 0.000002 * pow(batch - 32.0, 2)
+               - 0.012 * pow(layers - 2.0, 2);
+    return acc;
+}
+
+int main() {
+    srand(43);
+
+    const int numParticles = 35;
+    const int dim = 4;
+    const int maxIter = 220;
+
+    double low[dim]  = {0.0001, 16.0, 8.0, 1.0};
+    double high[dim] = {0.1000, 128.0, 128.0, 4.0};
+
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int j = 0; j < dim; j++) {
+            pos[i][j] = randRange(low[j], high[j]);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateValidationAccuracy(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] > pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    vector<double> baselineHP = {0.01, 32.0, 64.0, 2.0};
+    double baselineAcc = evaluateValidationAccuracy(baselineHP);
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], low[j], high[j]);
+            }
+
+            double fit = evaluateValidationAccuracy(pos[i]);
+            if (fit > pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit > gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(5);
+    cout << "Optimized Hyperparameters:\n";
+    cout << "Learning Rate:      " << gBest[0] << "\n";
+    cout << "Hidden Neurons:     " << (int)round(gBest[1]) << "\n";
+    cout << "Batch Size:         " << (int)round(gBest[2]) << "\n";
+    cout << "Hidden Layers:      " << (int)round(gBest[3]) << "\n\n";
+
+    cout << setprecision(2);
+    cout << "Validation Accuracy Before Optimization: " << baselineAcc * 100.0 << "%\n";
+    cout << "Validation Accuracy After Optimization:  " << gBestFit * 100.0 << "%\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Search boundaries for learning rate, hidden neurons, batch size, and hidden layers are defined inside the program.
+
+4. Output:
+Optimized Hyperparameters:
+Learning Rate:      0.01000
+Hidden Neurons:     64
+Batch Size:         32
+Hidden Layers:      2
+
+Validation Accuracy Before Optimization: 86.77%
+Validation Accuracy After Optimization:  88.00%
+
+5. Summary / Explanation of Code and Working:
+Each particle represents a 4-dimensional hyperparameter vector (learning rate, hidden neurons, batch size, hidden layers). PSO updates particle positions toward higher validation accuracy and compares performance before and after tuning.

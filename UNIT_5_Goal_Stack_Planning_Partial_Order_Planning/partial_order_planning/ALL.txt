@@ -1,0 +1,209 @@
+1. Problem Statement:
+12. A university is organizing a technical symposium. Several tasks must be completed, including venue booking, speaker confirmation, invitation distribution, equipment installation and final event preparation.
+Implement Partial Order Planning to generate an execution plan.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <string>
+#include <set>
+#include <map>
+#include <queue>
+#include <algorithm>
+using namespace std;
+
+struct Operator {
+    string name;
+    vector<string> preconditions;
+    vector<string> effects;
+};
+
+struct CausalLink {
+    int producer;
+    string condition;
+    int consumer;
+};
+
+int main() {
+    // Domain operators for organizing a Technical Symposium
+    // Step 0 = Start (initial state effects)
+    // Step 1 = Finish (goal preconditions)
+    vector<Operator> library = {
+        {"BookVenue", {"BudgetApproved"}, {"VenueBooked"}},
+        {"ConfirmSpeakers", {"BudgetApproved"}, {"SpeakersConfirmed"}},
+        {"DistributeInvitations", {"VenueBooked", "SpeakersConfirmed"}, {"InvitationsSent"}},
+        {"InstallEquipment", {"VenueBooked"}, {"EquipmentInstalled"}},
+        {"FinalEventPreparation", {"VenueBooked", "SpeakersConfirmed", "InvitationsSent", "EquipmentInstalled"}, {"SymposiumReady"}}
+    };
+
+    vector<Operator> planSteps;
+    planSteps.push_back({"Start", {}, {"BudgetApproved"}});
+    planSteps.push_back({"Finish", {"SymposiumReady"}, {}});
+
+    // Ordering constraints: pair<u, v> means step u must precede step v (u < v)
+    set<pair<int, int>> orderings;
+    orderings.insert({0, 1});
+
+    vector<CausalLink> causalLinks;
+
+    // Open preconditions agenda: pair<stepIndex, condition>
+    vector<pair<int, string>> openPreconditions;
+    for (const string& p : planSteps[1].preconditions) {
+        openPreconditions.push_back({1, p});
+    }
+
+    auto findExistingProducer = [&](const string& cond, int consumer) -> int {
+        for (int i = 0; i < (int)planSteps.size(); i++) {
+            if (i == consumer || i == 1) continue;
+            for (const string& eff : planSteps[i].effects) {
+                if (eff == cond) return i;
+            }
+        }
+        return -1;
+    };
+
+    auto findLibraryOperator = [&](const string& cond) -> int {
+        for (int i = 0; i < (int)library.size(); i++) {
+            for (const string& eff : library[i].effects) {
+                if (eff == cond) return i;
+            }
+        }
+        return -1;
+    };
+
+    // Partial Order Planning (POP) refinement loop
+    while (!openPreconditions.empty()) {
+        auto [consumer, cond] = openPreconditions.back();
+        openPreconditions.pop_back();
+
+        int producer = findExistingProducer(cond, consumer);
+        if (producer == -1) {
+            int libIdx = findLibraryOperator(cond);
+            if (libIdx == -1) {
+                cout << "POP failed: No operator provides " << cond << "\n";
+                return 0;
+            }
+            producer = (int)planSteps.size();
+            planSteps.push_back(library[libIdx]);
+
+            // Every non-Start/Finish action lies between Start (0) and Finish (1)
+            orderings.insert({0, producer});
+            orderings.insert({producer, 1});
+
+            for (const string& pre : planSteps[producer].preconditions) {
+                openPreconditions.push_back({producer, pre});
+            }
+        }
+
+        // Add ordering constraint producer < consumer and record causal link
+        orderings.insert({producer, consumer});
+        causalLinks.push_back({producer, cond, consumer});
+    }
+
+    cout << "=== Partial Order Plan (Technical Symposium) ===\n\n";
+    cout << "1. Plan Steps:\n";
+    for (int i = 0; i < (int)planSteps.size(); i++) {
+        cout << "   Step " << i << ": " << planSteps[i].name << "\n";
+    }
+
+    cout << "\n2. Causal Links (Producer --[Condition]--> Consumer):\n";
+    for (const auto& link : causalLinks) {
+        cout << "   " << planSteps[link.producer].name
+             << " --[" << link.condition << "]--> "
+             << planSteps[link.consumer].name << "\n";
+    }
+
+    cout << "\n3. Partial Ordering Constraints (Before < After):\n";
+    for (const auto& ord : orderings) {
+        if (ord.first == 0 && ord.second == 1) continue;
+        cout << "   " << planSteps[ord.first].name << "  <  " << planSteps[ord.second].name << "\n";
+    }
+
+    // Generate a valid total-order linearization via topological sort
+    int n = (int)planSteps.size();
+    vector<vector<int>> adj(n);
+    vector<int> indeg(n, 0);
+    for (const auto& ord : orderings) {
+        adj[ord.first].push_back(ord.second);
+        indeg[ord.second]++;
+    }
+
+    queue<int> q;
+    for (int i = 0; i < n; i++) {
+        if (indeg[i] == 0) q.push(i);
+    }
+
+    vector<int> linearization;
+    while (!q.empty()) {
+        int u = q.front();
+        q.pop();
+        linearization.push_back(u);
+        for (int v : adj[u]) {
+            if (--indeg[v] == 0) q.push(v);
+        }
+    }
+
+    cout << "\n4. Valid Linearized Execution Plan (Topological Order):\n";
+    int stepNum = 1;
+    for (int idx : linearization) {
+        cout << "   " << stepNum++ << ". " << planSteps[idx].name << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Symposium planning operators (BookVenue, ConfirmSpeakers, DistributeInvitations, InstallEquipment, FinalEventPreparation), initial state, and goal are defined inside the program.
+
+4. Output:
+=== Partial Order Plan (Technical Symposium) ===
+
+1. Plan Steps:
+   Step 0: Start
+   Step 1: Finish
+   Step 2: FinalEventPreparation
+   Step 3: InstallEquipment
+   Step 4: BookVenue
+   Step 5: DistributeInvitations
+   Step 6: ConfirmSpeakers
+
+2. Causal Links (Producer --[Condition]--> Consumer):
+   FinalEventPreparation --[SymposiumReady]--> Finish
+   InstallEquipment --[EquipmentInstalled]--> FinalEventPreparation
+   BookVenue --[VenueBooked]--> InstallEquipment
+   Start --[BudgetApproved]--> BookVenue
+   DistributeInvitations --[InvitationsSent]--> FinalEventPreparation
+   ConfirmSpeakers --[SpeakersConfirmed]--> DistributeInvitations
+   Start --[BudgetApproved]--> ConfirmSpeakers
+   BookVenue --[VenueBooked]--> DistributeInvitations
+   ConfirmSpeakers --[SpeakersConfirmed]--> FinalEventPreparation
+   BookVenue --[VenueBooked]--> FinalEventPreparation
+
+3. Partial Ordering Constraints (Before < After):
+   Start  <  FinalEventPreparation
+   Start  <  InstallEquipment
+   Start  <  BookVenue
+   Start  <  DistributeInvitations
+   Start  <  ConfirmSpeakers
+   FinalEventPreparation  <  Finish
+   InstallEquipment  <  Finish
+   InstallEquipment  <  FinalEventPreparation
+   BookVenue  <  Finish
+   BookVenue  <  FinalEventPreparation
+   BookVenue  <  InstallEquipment
+   BookVenue  <  DistributeInvitations
+   DistributeInvitations  <  Finish
+   DistributeInvitations  <  FinalEventPreparation
+   ConfirmSpeakers  <  Finish
+   ConfirmSpeakers  <  FinalEventPreparation
+   ConfirmSpeakers  <  DistributeInvitations
+
+4. Valid Linearized Execution Plan (Topological Order):
+   1. Start
+   2. BookVenue
+   3. ConfirmSpeakers
+   4. InstallEquipment
+   5. DistributeInvitations
+   6. FinalEventPreparation
+   7. Finish
+

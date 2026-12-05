@@ -1,0 +1,154 @@
+1. Problem Statement:
+24. An IT company has 8 employees and 8 software development tasks. Each employee has a different skill level, and each task has a specific skill requirement. The company wants to assign one task to each employee such that the overall productivity is maximized.
+Develop a Genetic Algorithm to find the optimal employee-task assignment.
+Requirements:
+- Represent each chromosome as an employee-task assignment.
+- Define a fitness function based on employee-task compatibility.
+- Apply selection, crossover and mutation.
+- Ensure that every task is assigned to exactly one employee.
+- Identify the assignment with maximum productivity.
+Expected output: Optimal employee-task allocation and total productivity score.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+int compatibility[8][8] = {
+    {9, 4, 7, 3, 8, 5, 6, 2},
+    {6, 9, 5, 8, 3, 7, 4, 6},
+    {7, 5, 9, 4, 6, 8, 3, 7},
+    {4, 8, 6, 9, 5, 3, 7, 8},
+    {8, 3, 4, 6, 9, 7, 5, 4},
+    {5, 7, 8, 3, 6, 9, 4, 5},
+    {6, 4, 3, 7, 5, 6, 9, 8},
+    {3, 6, 7, 5, 4, 8, 6, 9}
+};
+
+int calculateProductivity(const vector<int>& assignment) {
+    int total = 0;
+    for (int emp = 0; emp < 8; emp++) {
+        total += compatibility[emp][assignment[emp]];
+    }
+    return total;
+}
+
+vector<int> orderCrossover(const vector<int>& p1, const vector<int>& p2) {
+    int n = p1.size();
+    int l = randint(0, n - 1);
+    int r = randint(l, n - 1);
+
+    vector<int> child(n, -1);
+    for (int i = l; i <= r; i++) {
+        child[i] = p1[i];
+    }
+
+    int idx = (r + 1) % n;
+    for (int i = 0; i < n; i++) {
+        int task = p2[(r + 1 + i) % n];
+        if (find(child.begin(), child.end(), task) == child.end()) {
+            child[idx] = task;
+            idx = (idx + 1) % n;
+        }
+    }
+    return child;
+}
+
+int main() {
+    srand(42);
+
+    vector<int> baseTasks = {0, 1, 2, 3, 4, 5, 6, 7};
+    int popSize = 100;
+    int generations = 250;
+
+    vector<vector<int>> pop(popSize, baseTasks);
+    for (int i = 0; i < popSize; i++) {
+        for (int j = 7; j > 0; j--) {
+            int k = randint(0, j);
+            swap(pop[i][j], pop[i][k]);
+        }
+    }
+
+    vector<int> bestAssign = pop[0];
+    int bestScore = calculateProductivity(bestAssign);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return calculateProductivity(a) > calculateProductivity(b);
+        });
+
+        int currentBest = calculateProductivity(pop[0]);
+        if (currentBest > bestScore) {
+            bestScore = currentBest;
+            bestAssign = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (calculateProductivity(pop[a]) > calculateProductivity(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (calculateProductivity(pop[c]) > calculateProductivity(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child = orderCrossover(p1, p2);
+
+            if (rand01() < 0.30) {
+                int i = randint(0, 7);
+                int j = randint(0, 7);
+                swap(child[i], child[j]);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "Optimal Employee-Task Allocation:\n";
+    for (int emp = 0; emp < 8; emp++) {
+        cout << "Employee " << emp + 1 << " -> Task " << bestAssign[emp] + 1
+             << " (Compatibility Score: " << compatibility[emp][bestAssign[emp]] << ")\n";
+    }
+    cout << "Total Productivity Score: " << bestScore << " / 72\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 8x8 employee-task compatibility matrix is embedded inside the program.
+
+4. Output:
+Optimal Employee-Task Allocation:
+Employee 1 -> Task 1 (Compatibility Score: 9)
+Employee 2 -> Task 2 (Compatibility Score: 9)
+Employee 3 -> Task 3 (Compatibility Score: 9)
+Employee 4 -> Task 4 (Compatibility Score: 9)
+Employee 5 -> Task 5 (Compatibility Score: 9)
+Employee 6 -> Task 6 (Compatibility Score: 9)
+Employee 7 -> Task 7 (Compatibility Score: 9)
+Employee 8 -> Task 8 (Compatibility Score: 9)
+Total Productivity Score: 72 / 72
+
+5. Summary / Explanation of Code and Working:
+Each chromosome is a permutation of the 8 tasks so that every employee receives exactly one unique task. Tournament selection, Order Crossover, and swap mutation evolve assignments to maximize the total compatibility score.

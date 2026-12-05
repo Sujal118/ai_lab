@@ -1,0 +1,157 @@
+1. Problem Statement:
+40. A manufacturing company produces multiple products using different machines. Each machine has a limited operating capacity, and each product requires a specific amount of processing time.
+Develop a PSO-based optimization system to minimize the total production cost and processing time.
+Requirements:
+- Represent each particle as a production allocation.
+- Define a fitness function based on production cost and completion time.
+- Consider machine capacity constraints.
+- Update particle positions and velocities.
+- Identify the best production allocation.
+Expected output: Optimized production plan.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_PROD = 4;
+const int NUM_MACH = 3;
+
+double prodDemand[NUM_PROD] = {30.0, 25.0, 20.0, 15.0};
+double machCost[NUM_MACH]   = {4.0, 5.0, 3.0};
+double machSpeed[NUM_MACH]  = {2.0, 1.5, 2.5};
+double machCap[NUM_MACH]    = {45.0, 40.0, 35.0};
+
+double evaluatePlan(const vector<double>& alloc) {
+    double machUsed[NUM_MACH] = {0.0};
+    double totalCost = 0.0;
+    double completionTime = 0.0;
+    double penalty = 0.0;
+
+    for (int p = 0; p < NUM_PROD; p++) {
+        double prodSum = 0.0;
+        for (int m = 0; m < NUM_MACH; m++) {
+            double qty = alloc[p * NUM_MACH + m];
+            prodSum += qty;
+            machUsed[m] += qty;
+            totalCost += qty * machCost[m];
+            completionTime = max(completionTime, qty / machSpeed[m]);
+        }
+        penalty += 100.0 * fabs(prodSum - prodDemand[p]);
+    }
+
+    for (int m = 0; m < NUM_MACH; m++) {
+        if (machUsed[m] > machCap[m]) {
+            penalty += 100.0 * (machUsed[m] - machCap[m]);
+        }
+    }
+
+    return totalCost + 10.0 * completionTime + penalty;
+}
+
+int main() {
+    srand(40);
+
+    const int numParticles = 40;
+    const int dim = NUM_PROD * NUM_MACH;
+    const int maxIter = 250;
+
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int j = 0; j < dim; j++) {
+            pos[i][j] = randRange(0.0, 15.0);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluatePlan(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], 0.0, 35.0);
+            }
+
+            double fit = evaluatePlan(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Optimized Production Plan (Units per Machine):\n";
+    for (int p = 0; p < NUM_PROD; p++) {
+        cout << "Product " << p + 1 << " (Target " << prodDemand[p] << "): ";
+        for (int m = 0; m < NUM_MACH; m++) {
+            cout << "M" << m + 1 << "=" << setw(5) << gBest[p * NUM_MACH + m] << "  ";
+        }
+        cout << "\n";
+    }
+    cout << "Combined Cost & Time Fitness Score: " << gBestFit << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Product demand targets, machine capacities, unit costs, and processing speeds are defined inside the program.
+
+4. Output:
+Optimized Production Plan (Units per Machine):
+Product 1 (Target 30.00): M1=11.09  M2=11.05  M3= 7.86  
+Product 2 (Target 25.00): M1=12.53  M2= 5.18  M3= 7.29  
+Product 3 (Target 20.00): M1= 1.66  M2= 3.85  M3=14.49  
+Product 4 (Target 15.00): M1= 5.97  M2= 4.56  M3= 4.46  
+Combined Cost & Time Fitness Score: 424.25
+
+5. Summary / Explanation of Code and Working:
+Each particle encodes a 4x3 production allocation matrix across 4 products and 3 machines. PSO minimizes total production cost and makespan while enforcing product demand and machine capacity constraints.

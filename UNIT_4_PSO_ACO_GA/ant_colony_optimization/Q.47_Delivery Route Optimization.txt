@@ -1,0 +1,166 @@
+1. Problem Statement:
+47. A logistics company has a central warehouse and 10 customer locations where packages must be delivered. A delivery vehicle must visit every customer exactly once and return to the warehouse. Each route between two locations has a different distance.
+Develop an ACO-based optimization system to identify the shortest delivery route.
+Requirements:
+- Represent the warehouse and customer locations as graph nodes.
+- Define distances between locations using a distance matrix.
+- Initialize pheromone values on all possible routes.
+- Calculate transition probabilities using pheromone intensity and heuristic information.
+- Implement ant tour construction.
+- Apply pheromone evaporation and pheromone deposition.
+- Identify the shortest delivery route.
+- Plot the improvement in route distance over iterations.
+Expected output: Optimal delivery route and minimum total distance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(7);
+
+    // 11 nodes total: node 0 is warehouse, nodes 1..10 are customers
+    const int n = 11;
+    const int ants = 25;
+    const int iterations = 100;
+    double alpha = 1.0;
+    double beta = 2.0;
+    double evaporation = 0.15;
+
+    int dist[n][n];
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            if (i == j) {
+                dist[i][j] = 0;
+            } else {
+                dist[i][j] = abs(i - j) * 3 + ((i * 7 + j * 11) % 9) + 2;
+            }
+        }
+    }
+
+    vector<vector<double>> pheromone(n, vector<double>(n, 1.0));
+    int bestCost = 1e9;
+    vector<int> bestTour;
+
+    cout << "Route distance improvement over iterations:\n";
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> tour;
+            tour.push_back(0);
+            vector<bool> visited(n, false);
+            visited[0] = true;
+
+            while ((int)tour.size() < n) {
+                int curr = tour.back();
+                vector<double> prob(n, 0.0);
+                double sum = 0.0;
+
+                for (int next = 1; next < n; next++) {
+                    if (!visited[next]) {
+                        double tau = pow(pheromone[curr][next], alpha);
+                        double eta = pow(1.0 / dist[curr][next], beta);
+                        prob[next] = tau * eta;
+                        sum += prob[next];
+                    }
+                }
+
+                double r = randRange(0.0, sum);
+                int chosen = -1;
+                for (int next = 1; next < n; next++) {
+                    if (!visited[next]) {
+                        r -= prob[next];
+                        if (r <= 0.0) {
+                            chosen = next;
+                            break;
+                        }
+                    }
+                }
+                if (chosen == -1) {
+                    for (int next = 1; next < n; next++) {
+                        if (!visited[next]) {
+                            chosen = next;
+                            break;
+                        }
+                    }
+                }
+
+                tour.push_back(chosen);
+                visited[chosen] = true;
+            }
+
+            tour.push_back(0); // Return to warehouse
+
+            int tourCost = 0;
+            for (int i = 1; i < (int)tour.size(); i++) {
+                tourCost += dist[tour[i - 1]][tour[i]];
+            }
+
+            if (tourCost < bestCost) {
+                bestCost = tourCost;
+                bestTour = tour;
+            }
+
+            // Deposit pheromone proportional to route quality
+            for (int i = 1; i < (int)tour.size(); i++) {
+                int u = tour[i - 1];
+                int v = tour[i];
+                pheromone[u][v] += 10.0 / tourCost;
+                pheromone[v][u] += 10.0 / tourCost;
+            }
+        }
+
+        // Evaporate pheromone
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * (1.0 - evaporation));
+            }
+        }
+
+        if (iter == 1 || iter % 20 == 0) {
+            cout << "Iteration " << setw(3) << iter << " -> Best Distance: " << bestCost << "\n";
+        }
+    }
+
+    cout << "\nOptimal Delivery Route: ";
+    for (int i = 0; i < (int)bestTour.size(); i++) {
+        cout << bestTour[i];
+        if (i + 1 < (int)bestTour.size()) cout << " -> ";
+    }
+    cout << "\nMinimum Total Distance: " << bestCost << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 11x11 distance matrix (node 0 as warehouse and nodes 1-10 as customer locations) is initialized inside the program.
+
+4. Output:
+Route distance improvement over iterations:
+Iteration   1 -> Best Distance: 109
+Iteration  20 -> Best Distance: 109
+Iteration  40 -> Best Distance: 109
+Iteration  60 -> Best Distance: 109
+Iteration  80 -> Best Distance: 109
+Iteration 100 -> Best Distance: 109
+
+Optimal Delivery Route: 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 7 -> 8 -> 9 -> 10 -> 6 -> 0
+Minimum Total Distance: 109 units
+
+5. Summary / Explanation of Code and Working:
+Models the warehouse and 10 customer sites as graph nodes. Ants build complete tours using pheromone intensity and inverse-distance heuristics, reinforce shorter tours via pheromone deposition and evaporation, and output the shortest round-trip route.

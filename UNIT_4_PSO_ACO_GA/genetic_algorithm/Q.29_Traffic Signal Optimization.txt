@@ -1,0 +1,135 @@
+1. Problem Statement:
+29. A city has four interconnected traffic signals. Each signal controls traffic movement in different directions, and each direction experiences different traffic volumes.
+Develop a Genetic Algorithm to optimize the green signal duration to minimize the average waiting time of vehicles.
+Requirements:
+- Represent signal durations as chromosomes.
+- Define fitness based on average vehicle waiting time.
+- Set minimum and maximum green signal duration constraints.
+- Apply crossover and mutation.
+- Compare optimized and initial signal timings.
+Expected output: Optimized traffic signal timings and reduced waiting time.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double arrivalRate[4] = {18.0, 12.0, 22.0, 15.0}; // vehicles per minute
+
+double evaluateWaitingTime(const vector<int>& green) {
+    double cycle = 0.0;
+    for (int i = 0; i < 4; i++) {
+        cycle += green[i];
+    }
+
+    double totalWait = 0.0;
+    for (int i = 0; i < 4; i++) {
+        double red = cycle - green[i];
+        totalWait += (arrivalRate[i] * red * red) / (2.0 * cycle);
+    }
+
+    // Keep total cycle close to 120 seconds
+    return totalWait + 1000.0 * fabs(cycle - 120.0);
+}
+
+int main() {
+    srand(42);
+
+    int minGreen = 10;
+    int maxGreen = 60;
+    int popSize = 100;
+    int generations = 250;
+
+    vector<int> initialTimings = {30, 30, 30, 30};
+
+    vector<vector<int>> pop(popSize, vector<int>(4));
+    for (int i = 0; i < popSize; i++) {
+        for (int j = 0; j < 4; j++) {
+            pop[i][j] = randint(minGreen, maxGreen);
+        }
+    }
+
+    vector<int> bestTimings = pop[0];
+    double bestWait = evaluateWaitingTime(bestTimings);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluateWaitingTime(a) < evaluateWaitingTime(b);
+        });
+
+        double currentWait = evaluateWaitingTime(pop[0]);
+        if (currentWait < bestWait) {
+            bestWait = currentWait;
+            bestTimings = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluateWaitingTime(pop[a]) < evaluateWaitingTime(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluateWaitingTime(pop[c]) < evaluateWaitingTime(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child(4);
+            for (int j = 0; j < 4; j++) {
+                child[j] = (rand01() < 0.5) ? p1[j] : p2[j];
+            }
+
+            if (rand01() < 0.30) {
+                int j = randint(0, 3);
+                child[j] = randint(minGreen, maxGreen);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Initial Green Signal Timings:   30 30 30 30 seconds\n";
+    cout << "Initial Waiting Time Metric:    " << evaluateWaitingTime(initialTimings) << "\n\n";
+
+    cout << "Optimized Green Signal Timings: ";
+    for (int j = 0; j < 4; j++) {
+        cout << bestTimings[j] << " ";
+    }
+    cout << "seconds\n";
+    cout << "Optimized Waiting Time Metric:  " << bestWait << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Traffic arrival rates for the 4 signals and green duration bounds (10 to 60 seconds) are embedded in the program.
+
+4. Output:
+Initial Green Signal Timings:   30 30 30 30 seconds
+Initial Waiting Time Metric:    2261.25
+
+Optimized Green Signal Timings: 38 11 51 20 seconds
+Optimized Waiting Time Metric:  2159.77
+
+5. Summary / Explanation of Code and Working:
+Each chromosome holds the green signal durations (10 to 60 seconds) for 4 intersections. The GA minimizes average vehicle waiting time based on traffic arrival volumes and compares the optimized timings against equal initial timings.

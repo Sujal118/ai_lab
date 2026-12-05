@@ -1,0 +1,147 @@
+1. Problem Statement:
+39. A power generation company operates five generators with different generation capacities and operating costs.
+The company must generate a specified amount of electricity while minimizing the total generation cost.
+Develop a PSO-based economic load dispatch optimization system.
+Requirements:
+- Represent each particle as the power output of five generators.
+- Define fitness using the total generation cost.
+- Consider minimum and maximum generator capacities.
+- Ensure total generation meets the required electricity demand.
+- Implement PSO velocity and position updates.
+- Display the optimal power distribution and generation cost.
+Expected output: Minimum-cost power generation schedule.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_GEN = 5;
+double minCap[NUM_GEN] = {10.0, 20.0, 15.0, 10.0, 10.0};
+double maxCap[NUM_GEN] = {80.0, 100.0, 70.0, 60.0, 50.0};
+double aCoeff[NUM_GEN] = {0.010, 0.012, 0.015, 0.020, 0.018};
+double bCoeff[NUM_GEN] = {2.0, 1.8, 2.2, 2.5, 2.1};
+const double DEMAND = 200.0;
+
+double fuelCostOnly(const vector<double>& p) {
+    double cost = 0.0;
+    for (int i = 0; i < NUM_GEN; i++) {
+        cost += aCoeff[i] * p[i] * p[i] + bCoeff[i] * p[i] + 100.0;
+    }
+    return cost;
+}
+
+double evaluateDispatch(const vector<double>& p) {
+    double sum = 0.0;
+    for (int i = 0; i < NUM_GEN; i++) {
+        sum += p[i];
+    }
+    return fuelCostOnly(p) + 10000.0 * pow(sum - DEMAND, 2);
+}
+
+int main() {
+    srand(39);
+
+    const int numParticles = 40;
+    const int maxIter = 300;
+    double w = 0.65;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<vector<double>> pos(numParticles, vector<double>(NUM_GEN));
+    vector<vector<double>> vel(numParticles, vector<double>(NUM_GEN, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(NUM_GEN));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int g = 0; g < NUM_GEN; g++) {
+            pos[i][g] = randRange(minCap[g], maxCap[g]);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateDispatch(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int g = 0; g < NUM_GEN; g++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][g] = w * vel[i][g]
+                          + c1 * r1 * (pBest[i][g] - pos[i][g])
+                          + c2 * r2 * (gBest[g] - pos[i][g]);
+
+                pos[i][g] = clampValue(pos[i][g] + vel[i][g], minCap[g], maxCap[g]);
+            }
+
+            double fit = evaluateDispatch(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    double totalGen = 0.0;
+    cout << fixed << setprecision(2);
+    cout << "Optimal Power Generation Schedule:\n";
+    for (int g = 0; g < NUM_GEN; g++) {
+        cout << "Generator " << g + 1 << ": " << gBest[g]
+             << " MW (Range: " << minCap[g] << "-" << maxCap[g] << " MW)\n";
+        totalGen += gBest[g];
+    }
+    cout << "Total Power Generated: " << totalGen << " MW (Target Demand: " << DEMAND << " MW)\n";
+    cout << "Minimum Generation Cost: $" << fuelCostOnly(gBest) << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Generator capacity bounds, quadratic operating cost coefficients, and the 200 MW demand are defined inside the program.
+
+4. Output:
+Optimal Power Generation Schedule:
+Generator 1: 44.86 MW (Range: 10.00-80.00 MW)
+Generator 2: 72.32 MW (Range: 20.00-100.00 MW)
+Generator 3: 20.65 MW (Range: 15.00-70.00 MW)
+Generator 4: 25.61 MW (Range: 10.00-60.00 MW)
+Generator 5: 36.56 MW (Range: 10.00-50.00 MW)
+Total Power Generated: 200.00 MW (Target Demand: 200.00 MW)
+Minimum Generation Cost: $1032.58
+
+5. Summary / Explanation of Code and Working:
+Each particle encodes the MW output of 5 generators clamped within their operating limits. PSO minimizes quadratic generation cost while satisfying the 200 MW electricity demand.

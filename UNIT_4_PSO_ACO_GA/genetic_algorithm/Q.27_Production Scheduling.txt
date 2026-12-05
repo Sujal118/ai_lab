@@ -1,0 +1,183 @@
+1. Problem Statement:
+27. A manufacturing company produces five different products using three machines. Each product requires a specific sequence of operations, and each machine has limited availability.
+Develop a Genetic Algorithm to minimize the total production time (makespan).
+Requirements:
+- Represent production schedules as chromosomes.
+- Define fitness using total completion time.
+- Consider machine availability and operation dependencies.
+- Apply suitable crossover and mutation operators.
+- Generate the optimized production schedule.
+Expected output: Production schedule with minimum makespan.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+// 5 products (jobs), 3 sequential operations each
+int machineReq[5][3] = {
+    {0, 1, 2},
+    {1, 2, 0},
+    {2, 0, 1},
+    {0, 2, 1},
+    {1, 0, 2}
+};
+
+int procTime[5][3] = {
+    {3, 2, 2},
+    {2, 4, 3},
+    {4, 3, 2},
+    {2, 3, 4},
+    {3, 2, 3}
+};
+
+int calculateMakespan(const vector<int>& seq) {
+    int jobReady[5] = {0};
+    int machineReady[3] = {0};
+    int nextOp[5] = {0};
+
+    // Schedule operations respecting precedence and machine availability
+    for (int pass = 0; pass < 3; pass++) {
+        for (int i = 0; i < (int)seq.size(); i++) {
+            int id = seq[i];
+            int job = id / 3;
+            int op = id % 3;
+
+            if (op != nextOp[job]) {
+                continue;
+            }
+
+            int m = machineReq[job][op];
+            int startTime = max(jobReady[job], machineReady[m]);
+            int endTime = startTime + procTime[job][op];
+
+            jobReady[job] = endTime;
+            machineReady[m] = endTime;
+            nextOp[job]++;
+        }
+    }
+
+    int makespan = 0;
+    for (int j = 0; j < 5; j++) {
+        makespan = max(makespan, jobReady[j]);
+    }
+    return makespan;
+}
+
+vector<int> orderCrossover(const vector<int>& p1, const vector<int>& p2) {
+    int n = p1.size();
+    int l = randint(0, n - 1);
+    int r = randint(l, n - 1);
+
+    vector<int> child(n, -1);
+    for (int i = l; i <= r; i++) {
+        child[i] = p1[i];
+    }
+
+    int idx = (r + 1) % n;
+    for (int i = 0; i < n; i++) {
+        int item = p2[(r + 1 + i) % n];
+        if (find(child.begin(), child.end(), item) == child.end()) {
+            child[idx] = item;
+            idx = (idx + 1) % n;
+        }
+    }
+    return child;
+}
+
+int main() {
+    srand(42);
+
+    vector<int> operations;
+    for (int j = 0; j < 5; j++) {
+        for (int op = 0; op < 3; op++) {
+            operations.push_back(j * 3 + op);
+        }
+    }
+
+    int popSize = 120;
+    int generations = 300;
+
+    vector<vector<int>> pop(popSize, operations);
+    for (int i = 0; i < popSize; i++) {
+        for (int j = (int)operations.size() - 1; j > 0; j--) {
+            int k = randint(0, j);
+            swap(pop[i][j], pop[i][k]);
+        }
+    }
+
+    vector<int> bestSchedule = pop[0];
+    int bestMakespan = calculateMakespan(bestSchedule);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return calculateMakespan(a) < calculateMakespan(b);
+        });
+
+        int currentSpan = calculateMakespan(pop[0]);
+        if (currentSpan < bestMakespan) {
+            bestMakespan = currentSpan;
+            bestSchedule = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (calculateMakespan(pop[a]) < calculateMakespan(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (calculateMakespan(pop[c]) < calculateMakespan(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child = orderCrossover(p1, p2);
+
+            if (rand01() < 0.35) {
+                int i = randint(0, (int)child.size() - 1);
+                int j = randint(0, (int)child.size() - 1);
+                swap(child[i], child[j]);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "Optimized Production Operation Sequence (Product-Operation):\n";
+    for (int id : bestSchedule) {
+        cout << "P" << (id / 3) + 1 << "-Op" << (id % 3) + 1 << " ";
+    }
+    cout << "\nMinimum Total Production Time (Makespan): " << bestMakespan << " time units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Machine routing sequences and operation durations for the 5 products across 3 machines are defined inside the program.
+
+4. Output:
+Optimized Production Operation Sequence (Product-Operation):
+P5-Op3 P3-Op2 P5-Op2 P1-Op3 P2-Op3 P1-Op2 P4-Op2 P3-Op3 P2-Op2 P4-Op3 P2-Op1 P5-Op1 P3-Op1 P4-Op1 P1-Op1 
+Minimum Total Production Time (Makespan): 16 time units
+
+5. Summary / Explanation of Code and Working:
+Each chromosome is a permutation of all 15 operations. The schedule decoder computes valid start and finish times based on operation precedence and machine availability, evolving schedules via Order Crossover and swap mutation to minimize makespan.

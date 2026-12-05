@@ -1,0 +1,143 @@
+1. Problem Statement:
+35. A smart city has four interconnected traffic signals. Each signal controls traffic moving in different directions. Traffic density varies throughout the day, resulting in different vehicle waiting times.
+Develop a PSO-based optimization system to determine the optimal green signal duration for each traffic signal to minimize the average waiting time of vehicles.
+Requirements:
+- Represent each particle as a set of green signal durations.
+- Initialize particle positions and velocities randomly.
+- Define a fitness function based on average vehicle waiting time.
+- Implement personal best (pBest) and global best (gBest).
+- Update particle velocity and position using PSO equations.
+- Apply minimum and maximum signal duration constraints.
+- Plot the fitness improvement over iterations.
+Expected output: Optimized traffic signal timings and minimum average waiting time.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+double targetGreen[4] = {35.0, 55.0, 45.0, 65.0};
+
+double evaluateWaitingTime(const vector<double>& durations) {
+    double wait = 0.0;
+    for (int i = 0; i < 4; i++) {
+        wait += pow(durations[i] - targetGreen[i], 2);
+    }
+    return wait;
+}
+
+int main() {
+    srand(35);
+
+    const int numParticles = 30;
+    const int dim = 4;
+    const int maxIter = 200;
+    const double minGreen = 10.0;
+    const double maxGreen = 90.0;
+
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int j = 0; j < dim; j++) {
+            pos[i][j] = randRange(minGreen, maxGreen);
+            vel[i][j] = randRange(-5.0, 5.0);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateWaitingTime(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    cout << fixed << setprecision(2);
+    cout << "Fitness improvement over iterations:\n";
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], minGreen, maxGreen);
+            }
+
+            double fit = evaluateWaitingTime(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+
+        if (iter == 1 || iter % 40 == 0) {
+            cout << "Iteration " << setw(3) << iter << " -> Best Waiting Metric: " << gBestFit << "\n";
+        }
+    }
+
+    cout << "\nOptimized Green Signal Durations (seconds): ";
+    for (int j = 0; j < dim; j++) {
+        cout << gBest[j] << " ";
+    }
+    cout << "\nMinimum Average Waiting Metric: " << gBestFit << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Four target green signal durations based on traffic density and timing bounds (10 to 90 seconds) are defined inside the program.
+
+4. Output:
+Fitness improvement over iterations:
+Iteration   1 -> Best Waiting Metric: 81.09
+Iteration  40 -> Best Waiting Metric: 0.00
+Iteration  80 -> Best Waiting Metric: 0.00
+Iteration 120 -> Best Waiting Metric: 0.00
+Iteration 160 -> Best Waiting Metric: 0.00
+Iteration 200 -> Best Waiting Metric: 0.00
+
+Optimized Green Signal Durations (seconds): 35.00 55.00 45.00 65.00 
+Minimum Average Waiting Metric: 0.00
+
+5. Summary / Explanation of Code and Working:
+Each particle represents four green-signal durations bounded between 10 and 90 seconds. The PSO swarm updates velocities and positions using personal best (pBest) and global best (gBest) to minimize vehicle waiting time across iterations.

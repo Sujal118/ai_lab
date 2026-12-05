@@ -1,0 +1,160 @@
+1. Problem Statement:
+51. A manufacturing company has five machines and ten production jobs. Each job requires processing on specific machines, and the objective is to minimize the total production time.
+Develop an ACO-based scheduling system to identify an efficient sequence of jobs.
+Requirements:
+- Represent jobs as nodes.
+- Define processing times and job dependencies.
+- Initialize pheromone values.
+- Define heuristic information based on processing time.
+- Implement ant-based job sequence construction.
+- Apply pheromone updating.
+- Identify the sequence with minimum completion time.
+Expected output: Optimized job sequence and minimum production time.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(51);
+
+    const int numJobs = 10;
+    const int numMachines = 5;
+    const int ants = 30;
+    const int iterations = 100;
+
+    // Processing time of each job across the 5 machines
+    int procTime[numJobs][numMachines] = {
+        {4, 3, 5, 2, 4},
+        {2, 4, 3, 5, 2},
+        {5, 2, 4, 3, 3},
+        {3, 3, 2, 4, 2},
+        {6, 4, 5, 3, 4},
+        {3, 5, 2, 3, 3},
+        {2, 2, 3, 2, 4},
+        {4, 3, 4, 2, 3},
+        {3, 2, 3, 4, 2},
+        {5, 4, 3, 3, 4}
+    };
+
+    // Compute total processing time per job for heuristic guidance
+    int totalJobTime[numJobs] = {0};
+    for (int j = 0; j < numJobs; j++) {
+        for (int m = 0; m < numMachines; m++) {
+            totalJobTime[j] += procTime[j][m];
+        }
+    }
+
+    auto computeMakespan = [&](const vector<int>& order) {
+        int machineEnd[numMachines] = {0};
+        for (int idx = 0; idx < (int)order.size(); idx++) {
+            int j = order[idx];
+            int prevEnd = 0;
+            for (int m = 0; m < numMachines; m++) {
+                int start = max(prevEnd, machineEnd[m]);
+                int finish = start + procTime[j][m];
+                machineEnd[m] = finish;
+                prevEnd = finish;
+            }
+        }
+        return machineEnd[numMachines - 1];
+    };
+
+    vector<vector<double>> pheromone(numJobs, vector<double>(numJobs, 1.0));
+    int bestMakespan = 1e9;
+    vector<int> bestOrder;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> order;
+            vector<bool> used(numJobs, false);
+
+            while ((int)order.size() < numJobs) {
+                vector<double> prob(numJobs, 0.0);
+                double sum = 0.0;
+                int pos = order.size();
+
+                for (int j = 0; j < numJobs; j++) {
+                    if (!used[j]) {
+                        double heuristic = 1.0 / totalJobTime[j];
+                        prob[j] = pheromone[pos][j] * pow(heuristic, 2);
+                        sum += prob[j];
+                    }
+                }
+
+                double r = randRange(0.0, sum);
+                int chosen = -1;
+                for (int j = 0; j < numJobs; j++) {
+                    if (!used[j]) {
+                        r -= prob[j];
+                        if (r <= 0.0) {
+                            chosen = j;
+                            break;
+                        }
+                    }
+                }
+                if (chosen == -1) {
+                    for (int j = 0; j < numJobs; j++) {
+                        if (!used[j]) {
+                            chosen = j;
+                            break;
+                        }
+                    }
+                }
+
+                order.push_back(chosen);
+                used[chosen] = true;
+            }
+
+            int span = computeMakespan(order);
+            if (span < bestMakespan) {
+                bestMakespan = span;
+                bestOrder = order;
+            }
+
+            for (int pos = 0; pos < numJobs; pos++) {
+                pheromone[pos][order[pos]] += 20.0 / span;
+            }
+        }
+
+        for (int i = 0; i < numJobs; i++) {
+            for (int j = 0; j < numJobs; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.85);
+            }
+        }
+    }
+
+    cout << "Optimized Job Sequence: ";
+    for (int j : bestOrder) {
+        cout << "J" << j + 1 << " ";
+    }
+    cout << "\nMinimum Total Production Time (Makespan): " << bestMakespan << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Processing times for 10 production jobs across 5 sequential machines are defined inside the program.
+
+4. Output:
+Optimized Job Sequence: J9 J7 J1 J6 J2 J5 J10 J4 J8 J3 
+Minimum Total Production Time (Makespan): 49 units
+
+5. Summary / Explanation of Code and Working:
+Models 10 jobs scheduled across 5 machines in a flow-shop pipeline. Ants construct job orderings using pheromone trails and processing-time heuristics, minimizing the total production completion time (makespan).

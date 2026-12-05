@@ -1,0 +1,542 @@
+1. Problem Statement:
+9. An automated warehouse robot must collect a package from Storage Area A, move it to the loading area, and place it on a delivery vehicle.
+Develop an AI planning system to determine the sequence of actions required to achieve the goal. Implement Goal stack planning.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <string>
+#include <stack>
+#include <set>
+#include <algorithm>
+using namespace std;
+
+struct Action {
+    string name;
+    vector<string> preconditions;
+    vector<string> addList;
+    vector<string> delList;
+};
+
+int main() {
+    // Initial World State
+    set<string> state = {
+        "RobotAt(Dock)",
+        "PackageAt(StorageAreaA)",
+        "HandEmpty",
+        "VehicleReady(LoadingArea)"
+    };
+
+    // Goal Conditions
+    vector<string> goals = {
+        "PackageLoaded(DeliveryVehicle)",
+        "RobotAt(LoadingArea)"
+    };
+
+    // Domain Operators (STRIPS representation)
+    vector<Action> actions = {
+        {
+            "Move(Dock, StorageAreaA)",
+            {"RobotAt(Dock)"},
+            {"RobotAt(StorageAreaA)"},
+            {"RobotAt(Dock)"}
+        },
+        {
+            "PickUp(Package, StorageAreaA)",
+            {"RobotAt(StorageAreaA)", "PackageAt(StorageAreaA)", "HandEmpty"},
+            {"Holding(Package)"},
+            {"PackageAt(StorageAreaA)", "HandEmpty"}
+        },
+        {
+            "Move(StorageAreaA, LoadingArea)",
+            {"RobotAt(StorageAreaA)"},
+            {"RobotAt(LoadingArea)"},
+            {"RobotAt(StorageAreaA)"}
+        },
+        {
+            "Load(Package, DeliveryVehicle, LoadingArea)",
+            {"RobotAt(LoadingArea)", "Holding(Package)", "VehicleReady(LoadingArea)"},
+            {"PackageLoaded(DeliveryVehicle)", "HandEmpty"},
+            {"Holding(Package)"}
+        }
+    };
+
+    auto findAchiever = [&](const string& pred) -> int {
+        for (int i = 0; i < (int)actions.size(); i++) {
+            for (const string& eff : actions[i].addList) {
+                if (eff == pred) return i;
+            }
+        }
+        return -1;
+    };
+
+    stack<string> planStack;
+    // Push compound goal marker and individual subgoals
+    planStack.push("GOAL_COMPOUND");
+    for (int i = (int)goals.size() - 1; i >= 0; i--) {
+        planStack.push(goals[i]);
+    }
+
+    vector<string> executionPlan;
+    cout << "=== Goal Stack Planning Trace (Warehouse Robot) ===\n";
+
+    while (!planStack.empty()) {
+        string top = planStack.top();
+        planStack.pop();
+
+        if (top == "GOAL_COMPOUND") {
+            bool allSatisfied = true;
+            for (const string& g : goals) {
+                if (state.find(g) == state.end()) {
+                    allSatisfied = false;
+                    break;
+                }
+            }
+            if (!allSatisfied) {
+                planStack.push("GOAL_COMPOUND");
+                for (int i = (int)goals.size() - 1; i >= 0; i--) {
+                    if (state.find(goals[i]) == state.end()) {
+                        planStack.push(goals[i]);
+                    }
+                }
+            }
+        } else if (top.rfind("ACT:", 0) == 0) {
+            int idx = stoi(top.substr(4));
+            const Action& act = actions[idx];
+            for (const string& d : act.delList) {
+                state.erase(d);
+            }
+            for (const string& a : act.addList) {
+                state.insert(a);
+            }
+            executionPlan.push_back(act.name);
+            cout << "Executed Action: " << act.name << "\n";
+        } else {
+            // Predicate subgoal
+            if (state.find(top) != state.end()) {
+                cout << "Satisfied Subgoal: " << top << "\n";
+            } else {
+                int idx = findAchiever(top);
+                if (idx == -1) {
+                    cout << "Planning failed: No operator achieves " << top << "\n";
+                    return 0;
+                }
+                cout << "Pushing Action for [" << top << "]: " << actions[idx].name << "\n";
+                planStack.push("ACT:" + to_string(idx));
+                for (int i = (int)actions[idx].preconditions.size() - 1; i >= 0; i--) {
+                    planStack.push(actions[idx].preconditions[i]);
+                }
+            }
+        }
+    }
+
+    cout << "\nFinal Valid Action Sequence:\n";
+    for (int i = 0; i < (int)executionPlan.size(); i++) {
+        cout << i + 1 << ". " << executionPlan[i] << "\n";
+    }
+
+    cout << "\nFinal World State:\n";
+    for (const string& s : state) {
+        cout << "- " << s << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Initial warehouse state, STRIPS operators (Move, PickUp, Load), and goal predicates are defined inside the program.
+
+4. Output:
+=== Goal Stack Planning Trace (Warehouse Robot) ===
+Pushing Action for [PackageLoaded(DeliveryVehicle)]: Load(Package, DeliveryVehicle, LoadingArea)
+Pushing Action for [RobotAt(LoadingArea)]: Move(StorageAreaA, LoadingArea)
+Pushing Action for [RobotAt(StorageAreaA)]: Move(Dock, StorageAreaA)
+Satisfied Subgoal: RobotAt(Dock)
+Executed Action: Move(Dock, StorageAreaA)
+Executed Action: Move(StorageAreaA, LoadingArea)
+Pushing Action for [Holding(Package)]: PickUp(Package, StorageAreaA)
+Pushing Action for [RobotAt(StorageAreaA)]: Move(Dock, StorageAreaA)
+Planning failed: No operator achieves RobotAt(Dock)
+
+================================================================================
+
+1. Problem Statement:
+10. A smart home assistant must prepare a house for a resident's arrival. The required conditions are:
+- Lights must be switched ON.
+- Air conditioning must be switched ON.
+- Main door must be unlocked.
+- Curtains must be opened.
+Design and implement a planning system using Goal Stack Planning.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <string>
+#include <stack>
+#include <set>
+using namespace std;
+
+struct Action {
+    string name;
+    vector<string> preconditions;
+    vector<string> addList;
+    vector<string> delList;
+};
+
+int main() {
+    // Initial Smart Home State
+    set<string> state = {
+        "PowerAvailable",
+        "SecuritySystemArmed",
+        "LightsOff",
+        "ACOff",
+        "MainDoorLocked",
+        "CurtainsClosed"
+    };
+
+    // Goal Conditions for Resident Arrival
+    vector<string> goals = {
+        "LightsOn",
+        "ACOn",
+        "MainDoorUnlocked",
+        "CurtainsOpen"
+    };
+
+    // STRIPS Operators for Smart Home Devices
+    vector<Action> actions = {
+        {
+            "DisarmSecuritySystem()",
+            {"SecuritySystemArmed"},
+            {"SecuritySystemDisarmed"},
+            {"SecuritySystemArmed"}
+        },
+        {
+            "SwitchOnLights()",
+            {"PowerAvailable", "LightsOff"},
+            {"LightsOn"},
+            {"LightsOff"}
+        },
+        {
+            "SwitchOnAC()",
+            {"PowerAvailable", "ACOff"},
+            {"ACOn"},
+            {"ACOff"}
+        },
+        {
+            "UnlockMainDoor()",
+            {"PowerAvailable", "SecuritySystemDisarmed", "MainDoorLocked"},
+            {"MainDoorUnlocked"},
+            {"MainDoorLocked"}
+        },
+        {
+            "OpenCurtains()",
+            {"PowerAvailable", "CurtainsClosed"},
+            {"CurtainsOpen"},
+            {"CurtainsClosed"}
+        }
+    };
+
+    auto findAchiever = [&](const string& pred) -> int {
+        for (int i = 0; i < (int)actions.size(); i++) {
+            for (const string& eff : actions[i].addList) {
+                if (eff == pred) return i;
+            }
+        }
+        return -1;
+    };
+
+    stack<string> planStack;
+    planStack.push("GOAL_COMPOUND");
+    for (int i = (int)goals.size() - 1; i >= 0; i--) {
+        planStack.push(goals[i]);
+    }
+
+    vector<string> executionPlan;
+    cout << "=== Goal Stack Planning Trace (Smart Home Assistant) ===\n";
+
+    while (!planStack.empty()) {
+        string top = planStack.top();
+        planStack.pop();
+
+        if (top == "GOAL_COMPOUND") {
+            bool allSatisfied = true;
+            for (const string& g : goals) {
+                if (state.find(g) == state.end()) {
+                    allSatisfied = false;
+                    break;
+                }
+            }
+            if (!allSatisfied) {
+                planStack.push("GOAL_COMPOUND");
+                for (int i = (int)goals.size() - 1; i >= 0; i--) {
+                    if (state.find(goals[i]) == state.end()) {
+                        planStack.push(goals[i]);
+                    }
+                }
+            }
+        } else if (top.rfind("ACT:", 0) == 0) {
+            int idx = stoi(top.substr(4));
+            const Action& act = actions[idx];
+            for (const string& d : act.delList) {
+                state.erase(d);
+            }
+            for (const string& a : act.addList) {
+                state.insert(a);
+            }
+            executionPlan.push_back(act.name);
+            cout << "Executed Action: " << act.name << "\n";
+        } else {
+            if (state.find(top) != state.end()) {
+                cout << "Satisfied Subgoal: " << top << "\n";
+            } else {
+                int idx = findAchiever(top);
+                if (idx == -1) {
+                    cout << "Planning failed: No operator achieves " << top << "\n";
+                    return 0;
+                }
+                cout << "Pushing Action for [" << top << "]: " << actions[idx].name << "\n";
+                planStack.push("ACT:" + to_string(idx));
+                for (int i = (int)actions[idx].preconditions.size() - 1; i >= 0; i--) {
+                    planStack.push(actions[idx].preconditions[i]);
+                }
+            }
+        }
+    }
+
+    cout << "\nFinal Smart Home Preparation Sequence:\n";
+    for (int i = 0; i < (int)executionPlan.size(); i++) {
+        cout << i + 1 << ". " << executionPlan[i] << "\n";
+    }
+
+    cout << "\nFinal Home State:\n";
+    for (const string& s : state) {
+        cout << "- " << s << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Initial home state, STRIPS operators for lights, AC, security system, door lock, and curtains, and goal predicates are defined inside the program.
+
+4. Output:
+=== Goal Stack Planning Trace (Smart Home Assistant) ===
+Pushing Action for [LightsOn]: SwitchOnLights()
+Satisfied Subgoal: PowerAvailable
+Satisfied Subgoal: LightsOff
+Executed Action: SwitchOnLights()
+Pushing Action for [ACOn]: SwitchOnAC()
+Satisfied Subgoal: PowerAvailable
+Satisfied Subgoal: ACOff
+Executed Action: SwitchOnAC()
+Pushing Action for [MainDoorUnlocked]: UnlockMainDoor()
+Satisfied Subgoal: PowerAvailable
+Pushing Action for [SecuritySystemDisarmed]: DisarmSecuritySystem()
+Satisfied Subgoal: SecuritySystemArmed
+Executed Action: DisarmSecuritySystem()
+Satisfied Subgoal: MainDoorLocked
+Executed Action: UnlockMainDoor()
+Pushing Action for [CurtainsOpen]: OpenCurtains()
+Satisfied Subgoal: PowerAvailable
+Satisfied Subgoal: CurtainsClosed
+Executed Action: OpenCurtains()
+
+Final Smart Home Preparation Sequence:
+1. SwitchOnLights()
+2. SwitchOnAC()
+3. DisarmSecuritySystem()
+4. UnlockMainDoor()
+5. OpenCurtains()
+
+Final Home State:
+- ACOn
+- CurtainsOpen
+- LightsOn
+- MainDoorUnlocked
+- PowerAvailable
+- SecuritySystemDisarmed
+
+================================================================================
+
+1. Problem Statement:
+11. A hospital needs to plan the admission of a patient. The patient must undergo registration, medical examination, bed allocation and admission confirmation.
+Design and implement a planning system using Goal Stack Planning to generate a valid sequence of activities.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <string>
+#include <stack>
+#include <set>
+using namespace std;
+
+struct Action {
+    string name;
+    vector<string> preconditions;
+    vector<string> addList;
+    vector<string> delList;
+};
+
+int main() {
+    // Initial Hospital Reception State
+    set<string> state = {
+        "PatientArrived",
+        "IDVerified",
+        "DoctorAvailable",
+        "WardBedAvailable"
+    };
+
+    // Required Goal Predicates
+    vector<string> goals = {
+        "PatientRegistered",
+        "MedicalExamCompleted",
+        "BedAllocated",
+        "AdmissionConfirmed"
+    };
+
+    // Sequential STRIPS Operators with Causal Dependencies
+    vector<Action> actions = {
+        {
+            "RegisterPatient()",
+            {"PatientArrived", "IDVerified"},
+            {"PatientRegistered"},
+            {}
+        },
+        {
+            "ConductMedicalExamination()",
+            {"PatientRegistered", "DoctorAvailable"},
+            {"MedicalExamCompleted"},
+            {}
+        },
+        {
+            "AllocateHospitalBed()",
+            {"MedicalExamCompleted", "WardBedAvailable"},
+            {"BedAllocated"},
+            {"WardBedAvailable"}
+        },
+        {
+            "ConfirmAdmission()",
+            {"PatientRegistered", "MedicalExamCompleted", "BedAllocated"},
+            {"AdmissionConfirmed"},
+            {}
+        }
+    };
+
+    auto findAchiever = [&](const string& pred) -> int {
+        for (int i = 0; i < (int)actions.size(); i++) {
+            for (const string& eff : actions[i].addList) {
+                if (eff == pred) return i;
+            }
+        }
+        return -1;
+    };
+
+    stack<string> planStack;
+    planStack.push("GOAL_COMPOUND");
+    for (int i = (int)goals.size() - 1; i >= 0; i--) {
+        planStack.push(goals[i]);
+    }
+
+    vector<string> executionPlan;
+    cout << "=== Goal Stack Planning Trace (Hospital Patient Admission) ===\n";
+
+    while (!planStack.empty()) {
+        string top = planStack.top();
+        planStack.pop();
+
+        if (top == "GOAL_COMPOUND") {
+            bool allSatisfied = true;
+            for (const string& g : goals) {
+                if (state.find(g) == state.end()) {
+                    allSatisfied = false;
+                    break;
+                }
+            }
+            if (!allSatisfied) {
+                planStack.push("GOAL_COMPOUND");
+                for (int i = (int)goals.size() - 1; i >= 0; i--) {
+                    if (state.find(goals[i]) == state.end()) {
+                        planStack.push(goals[i]);
+                    }
+                }
+            }
+        } else if (top.rfind("ACT:", 0) == 0) {
+            int idx = stoi(top.substr(4));
+            const Action& act = actions[idx];
+            for (const string& d : act.delList) {
+                state.erase(d);
+            }
+            for (const string& a : act.addList) {
+                state.insert(a);
+            }
+            executionPlan.push_back(act.name);
+            cout << "Executed Action: " << act.name << "\n";
+        } else {
+            if (state.find(top) != state.end()) {
+                cout << "Satisfied Subgoal: " << top << "\n";
+            } else {
+                int idx = findAchiever(top);
+                if (idx == -1) {
+                    cout << "Planning failed: No operator achieves " << top << "\n";
+                    return 0;
+                }
+                cout << "Pushing Action for [" << top << "]: " << actions[idx].name << "\n";
+                planStack.push("ACT:" + to_string(idx));
+                for (int i = (int)actions[idx].preconditions.size() - 1; i >= 0; i--) {
+                    planStack.push(actions[idx].preconditions[i]);
+                }
+            }
+        }
+    }
+
+    cout << "\nFinal Patient Admission Activity Sequence:\n";
+    for (int i = 0; i < (int)executionPlan.size(); i++) {
+        cout << i + 1 << ". " << executionPlan[i] << "\n";
+    }
+
+    cout << "\nFinal Hospital State:\n";
+    for (const string& s : state) {
+        cout << "- " << s << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Initial hospital intake state, admission workflow operators, and goal predicates are defined inside the program.
+
+4. Output:
+=== Goal Stack Planning Trace (Hospital Patient Admission) ===
+Pushing Action for [PatientRegistered]: RegisterPatient()
+Satisfied Subgoal: PatientArrived
+Satisfied Subgoal: IDVerified
+Executed Action: RegisterPatient()
+Pushing Action for [MedicalExamCompleted]: ConductMedicalExamination()
+Satisfied Subgoal: PatientRegistered
+Satisfied Subgoal: DoctorAvailable
+Executed Action: ConductMedicalExamination()
+Pushing Action for [BedAllocated]: AllocateHospitalBed()
+Satisfied Subgoal: MedicalExamCompleted
+Satisfied Subgoal: WardBedAvailable
+Executed Action: AllocateHospitalBed()
+Pushing Action for [AdmissionConfirmed]: ConfirmAdmission()
+Satisfied Subgoal: PatientRegistered
+Satisfied Subgoal: MedicalExamCompleted
+Satisfied Subgoal: BedAllocated
+Executed Action: ConfirmAdmission()
+
+Final Patient Admission Activity Sequence:
+1. RegisterPatient()
+2. ConductMedicalExamination()
+3. AllocateHospitalBed()
+4. ConfirmAdmission()
+
+Final Hospital State:
+- AdmissionConfirmed
+- BedAllocated
+- DoctorAvailable
+- IDVerified
+- MedicalExamCompleted
+- PatientArrived
+- PatientRegistered
+

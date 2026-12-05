@@ -1,0 +1,134 @@
+1. Problem Statement:
+56. A medical imaging application needs to segment an image into multiple regions based on pixel intensity.
+Develop an ACO-based image segmentation system to identify suitable intensity thresholds.
+Requirements:
+- Represent candidate threshold combinations as solutions.
+- Define fitness using segmentation quality.
+- Allow ants to construct threshold combinations.
+- Update pheromone values based on segmentation performance.
+- Display the original and segmented images.
+- Compare segmentation results.
+Expected output: Segmented image with optimized threshold values.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(56);
+
+    vector<int> pixels = {
+        12, 18, 22, 25, 30, 35, 42, 48, 55, 61,
+        118, 125, 130, 138, 142, 150, 158, 165,
+        220, 225, 230, 235, 240, 245
+    };
+
+    const int ants = 60;
+    const int iterations = 100;
+
+    vector<double> pher1(256, 1.0);
+    vector<double> pher2(256, 1.0);
+
+    auto pickThreshold = [&](const vector<double>& pher, int low, int high) {
+        double sum = 0.0;
+        for (int x = low; x <= high; x++) {
+            sum += pher[x];
+        }
+        double r = randRange(0.0, sum);
+        for (int x = low; x <= high; x++) {
+            r -= pher[x];
+            if (r <= 0.0) {
+                return x;
+            }
+        }
+        return high;
+    };
+
+    double bestFitness = -1e18;
+    int bestT1 = 0;
+    int bestT2 = 0;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            int t1 = pickThreshold(pher1, 1, 180);
+            int t2 = pickThreshold(pher2, t1 + 1, 254);
+
+            double regionMean[3] = {0.0, 0.0, 0.0};
+            int regionCount[3] = {0, 0, 0};
+
+            for (int p : pixels) {
+                int r = (p <= t1) ? 0 : ((p <= t2) ? 1 : 2);
+                regionMean[r] += p;
+                regionCount[r]++;
+            }
+
+            for (int r = 0; r < 3; r++) {
+                if (regionCount[r] > 0) {
+                    regionMean[r] /= regionCount[r];
+                }
+            }
+
+            double withinError = 0.0;
+            for (int p : pixels) {
+                int r = (p <= t1) ? 0 : ((p <= t2) ? 1 : 2);
+                withinError += pow(p - regionMean[r], 2);
+            }
+
+            double fitness = -withinError;
+            if (fitness > bestFitness) {
+                bestFitness = fitness;
+                bestT1 = t1;
+                bestT2 = t2;
+            }
+
+            double reward = 1.0 / (1.0 + withinError / 1000.0);
+            pher1[t1] = 0.9 * pher1[t1] + 0.1 * reward;
+            pher2[t2] = 0.9 * pher2[t2] + 0.1 * reward;
+        }
+    }
+
+    cout << "Original Pixel Intensities:\n";
+    for (int p : pixels) cout << setw(3) << p << " ";
+    cout << "\n\nSegmented Region Labels (1, 2, 3):\n";
+    for (int p : pixels) {
+        int label = (p <= bestT1) ? 1 : ((p <= bestT2) ? 2 : 3);
+        cout << setw(3) << label << " ";
+    }
+    cout << fixed << setprecision(2);
+    cout << "\n\nOptimized Intensity Thresholds: " << bestT1 << " and " << bestT2 << "\n";
+    cout << "Within-Region Squared Error:    " << -bestFitness << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Sample grayscale medical image pixel intensities (0-255) are defined inside the program.
+
+4. Output:
+Original Pixel Intensities:
+ 12  18  22  25  30  35  42  48  55  61 118 125 130 138 142 150 158 165 220 225 230 235 240 245 
+
+Segmented Region Labels (1, 2, 3):
+  1   1   1   1   1   1   1   1   1   1   2   2   2   2   2   2   2   2   3   3   3   3   3   3 
+
+Optimized Intensity Thresholds: 105 and 212
+Within-Region Squared Error:    4704.60
+
+5. Summary / Explanation of Code and Working:
+Ants construct pairs of pixel intensity thresholds to partition grayscale pixels into three regions. Pheromone updates reinforce threshold pairs with lower within-region squared error, displaying the original and segmented pixels.

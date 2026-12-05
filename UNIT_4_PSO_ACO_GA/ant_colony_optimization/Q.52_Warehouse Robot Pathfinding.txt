@@ -1,0 +1,175 @@
+1. Problem Statement:
+52. An automated robot operates in a warehouse and must transport packages between storage locations while avoiding obstacles.
+Develop an ACO-based pathfinding system to identify an efficient collision-free path.
+Requirements:
+- Represent the warehouse as a 2D grid.
+- Define free cells and blocked cells.
+- Initialize pheromone values on possible movements.
+- Use distance to destination as heuristic information.
+- Implement ant movement and pheromone updating.
+- Identify the shortest feasible path.
+- Display the path on the warehouse grid.
+Expected output: Optimized robot navigation path.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(52);
+
+    const int R = 5;
+    const int C = 5;
+    const int ants = 40;
+    const int iterations = 120;
+
+    int grid[R][C] = {
+        {0, 0, 1, 0, 0},
+        {0, 0, 1, 0, 1},
+        {1, 0, 0, 0, 0},
+        {0, 0, 1, 1, 0},
+        {0, 0, 0, 0, 0}
+    };
+
+    int startR = 0, startC = 0;
+    int goalR = 4, goalC = 4;
+
+    int dr[4] = {-1, 1, 0, 0};
+    int dc[4] = {0, 0, -1, 1};
+
+    auto cellId = [&](int r, int c) {
+        return r * C + c;
+    };
+
+    vector<vector<double>> pheromone(R * C, vector<double>(R * C, 1.0));
+    int bestMoves = 1e9;
+    vector<int> bestPath;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            int r = startR;
+            int c = startC;
+            vector<int> path;
+            path.push_back(cellId(r, c));
+            vector<bool> visited(R * C, false);
+            visited[cellId(r, c)] = true;
+
+            for (int step = 0; step < R * C && !(r == goalR && c == goalC); step++) {
+                vector<pair<int, double>> options;
+                double sum = 0.0;
+
+                for (int k = 0; k < 4; k++) {
+                    int nr = r + dr[k];
+                    int nc = c + dc[k];
+                    if (nr >= 0 && nr < R && nc >= 0 && nc < C && grid[nr][nc] == 0 && !visited[cellId(nr, nc)]) {
+                        double heuristic = 1.0 / (1 + abs(goalR - nr) + abs(goalC - nc));
+                        double weight = pheromone[cellId(r, c)][cellId(nr, nc)] * heuristic;
+                        options.push_back({k, weight});
+                        sum += weight;
+                    }
+                }
+
+                if (options.empty()) {
+                    break;
+                }
+
+                double x = randRange(0.0, sum);
+                int chosenDir = options.back().first;
+                for (int i = 0; i < (int)options.size(); i++) {
+                    x -= options[i].second;
+                    if (x <= 0.0) {
+                        chosenDir = options[i].first;
+                        break;
+                    }
+                }
+
+                r += dr[chosenDir];
+                c += dc[chosenDir];
+                path.push_back(cellId(r, c));
+                visited[cellId(r, c)] = true;
+            }
+
+            if (r == goalR && c == goalC) {
+                int moves = (int)path.size() - 1;
+                if (moves < bestMoves) {
+                    bestMoves = moves;
+                    bestPath = path;
+                }
+                for (int i = 1; i < (int)path.size(); i++) {
+                    pheromone[path[i - 1]][path[i]] += 5.0 / moves;
+                }
+            }
+        }
+
+        for (int i = 0; i < R * C; i++) {
+            for (int j = 0; j < R * C; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.90);
+            }
+        }
+    }
+
+    if (bestPath.empty()) {
+        cout << "No feasible path found\n";
+        return 0;
+    }
+
+    cout << "Optimized Robot Path (row, col): ";
+    for (int id : bestPath) {
+        cout << "(" << id / C << "," << id % C << ") ";
+    }
+    cout << "\nTotal Moves: " << bestMoves << "\n\n";
+
+    cout << "Warehouse Grid (S=Start, G=Goal, #=Obstacle, *=Path):\n";
+    for (int r = 0; r < R; r++) {
+        for (int c = 0; c < C; c++) {
+            char ch = (grid[r][c] == 1) ? '#' : '.';
+            if (r == startR && c == startC) ch = 'S';
+            else if (r == goalR && c == goalC) ch = 'G';
+            else {
+                for (int id : bestPath) {
+                    if (id == cellId(r, c)) {
+                        ch = '*';
+                        break;
+                    }
+                }
+            }
+            cout << ch << " ";
+        }
+        cout << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 5x5 warehouse grid with free cells (0) and obstacles (1) is defined inside the program.
+
+4. Output:
+Optimized Robot Path (row, col): (0,0) (0,1) (1,1) (2,1) (3,1) (4,1) (4,2) (4,3) (4,4) 
+Total Moves: 8
+
+Warehouse Grid (S=Start, G=Goal, #=Obstacle, *=Path):
+S * # . . 
+. * # . # 
+# * . . . 
+. * # # . 
+. * * * G
+
+5. Summary / Explanation of Code and Working:
+Represents the warehouse as a 2D grid with obstacles. Ants navigate between adjacent free cells using pheromone trails and Manhattan distance heuristics to the goal, outputting the shortest collision-free route on the grid.

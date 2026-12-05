@@ -1,0 +1,123 @@
+1. Problem Statement:
+42. A solar power plant wants to maximize electricity generation by selecting suitable tilt angles for its solar panels.
+Develop a PSO-based optimization system to determine the optimal tilt angle under specified sunlight conditions.
+Requirements:
+- Represent each particle as a candidate tilt angle.
+- Define fitness using estimated solar energy generation.
+- Set minimum and maximum tilt angle constraints.
+- Implement PSO.
+- Compare energy generation at the initial and optimized angles.
+Expected output: Optimal solar panel tilt angle and maximum estimated energy generation.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const double PI = 3.141592653589793;
+
+double estimateSolarEnergy(double tiltAngle) {
+    double optimalSunlightAngle = 28.0;
+    return 1000.0 * cos((tiltAngle - optimalSunlightAngle) * PI / 180.0);
+}
+
+int main() {
+    srand(42);
+
+    const int numParticles = 30;
+    const int maxIter = 200;
+    const double minAngle = 0.0;
+    const double maxAngle = 90.0;
+
+    double w = 0.7;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<double> pos(numParticles);
+    vector<double> vel(numParticles, 0.0);
+    vector<double> pBest(numParticles);
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        pos[i] = randRange(minAngle, maxAngle);
+        pBest[i] = pos[i];
+        pBestFit[i] = estimateSolarEnergy(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] > pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    double gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    double initialAngle = 45.0;
+    double initialEnergy = estimateSolarEnergy(initialAngle);
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            double r1 = rand01();
+            double r2 = rand01();
+
+            vel[i] = w * vel[i]
+                   + c1 * r1 * (pBest[i] - pos[i])
+                   + c2 * r2 * (gBest - pos[i]);
+
+            pos[i] = clampValue(pos[i] + vel[i], minAngle, maxAngle);
+
+            double fit = estimateSolarEnergy(pos[i]);
+            if (fit > pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit > gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Initial Tilt Angle:            " << initialAngle << " degrees\n";
+    cout << "Initial Estimated Generation:  " << initialEnergy << " kWh\n\n";
+    cout << "Optimized Tilt Angle:          " << gBest << " degrees\n";
+    cout << "Maximum Estimated Generation:  " << gBestFit << " kWh\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The solar irradiance incidence model and tilt angle range (0 to 90 degrees) are defined inside the program.
+
+4. Output:
+Initial Tilt Angle:            45.00 degrees
+Initial Estimated Generation:  956.30 kWh
+
+Optimized Tilt Angle:          28.00 degrees
+Maximum Estimated Generation:  1000.00 kWh
+
+5. Summary / Explanation of Code and Working:
+Each particle represents a candidate panel tilt angle between 0 and 90 degrees. PSO updates velocities and positions to maximize estimated solar power generation and compares the optimized tilt angle against an initial 45-degree setting.

@@ -1,0 +1,172 @@
+1. Problem Statement:
+36. A logistics company operates 10 electric vehicles to deliver packages to 30 customers. Each vehicle has a limited battery capacity, and different routes consume different amounts of energy.
+Develop a PSO-based optimization system to minimize the total energy consumption of the delivery fleet.
+Requirements:
+- Represent each particle as a candidate delivery solution.
+- Define a fitness function based on total energy consumption.
+- Consider vehicle battery capacity and delivery constraints.
+- Implement pBest and gBest updates.
+- Identify the optimal delivery solution.
+- Compare energy consumption before and after optimization.
+Expected output: Energy-efficient delivery solution and total energy consumption.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_EV = 10;
+const int NUM_CUST = 30;
+double custEnergy[NUM_CUST];
+double batteryCap[NUM_EV];
+
+double evaluateFleetEnergy(const vector<double>& pos) {
+    double load[NUM_EV] = {0.0};
+
+    for (int c = 0; c < NUM_CUST; c++) {
+        int ev = (int)clampValue(round(pos[c]), 0.0, (double)(NUM_EV - 1));
+        load[ev] += custEnergy[c];
+    }
+
+    double totalEnergy = 0.0;
+    double penalty = 0.0;
+
+    for (int v = 0; v < NUM_EV; v++) {
+        totalEnergy += load[v];
+        if (load[v] > batteryCap[v]) {
+            penalty += 100.0 * (load[v] - batteryCap[v]);
+        }
+    }
+    return totalEnergy + penalty;
+}
+
+int main() {
+    srand(36);
+
+    for (int c = 0; c < NUM_CUST; c++) {
+        custEnergy[c] = 2.0 + ((c * 7) % 9);
+    }
+    for (int v = 0; v < NUM_EV; v++) {
+        batteryCap[v] = 22.0;
+    }
+
+    const int numParticles = 40;
+    const int maxIter = 250;
+    double w = 0.65;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<vector<double>> pos(numParticles, vector<double>(NUM_CUST));
+    vector<vector<double>> vel(numParticles, vector<double>(NUM_CUST, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(NUM_CUST));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int c = 0; c < NUM_CUST; c++) {
+            pos[i][c] = randRange(0.0, (double)(NUM_EV - 1));
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateFleetEnergy(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    // Initial unoptimized assignment (all customers assigned to EV 0)
+    vector<double> initialPos(NUM_CUST, 0.0);
+    double beforeEnergy = evaluateFleetEnergy(initialPos);
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int c = 0; c < NUM_CUST; c++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][c] = w * vel[i][c]
+                          + c1 * r1 * (pBest[i][c] - pos[i][c])
+                          + c2 * r2 * (gBest[c] - pos[i][c]);
+
+                pos[i][c] = clampValue(pos[i][c] + vel[i][c], 0.0, (double)(NUM_EV - 1));
+            }
+
+            double fit = evaluateFleetEnergy(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    int assignedCount[NUM_EV] = {0};
+    double evLoad[NUM_EV] = {0.0};
+    for (int c = 0; c < NUM_CUST; c++) {
+        int ev = (int)clampValue(round(gBest[c]), 0.0, (double)(NUM_EV - 1));
+        assignedCount[ev]++;
+        evLoad[ev] += custEnergy[c];
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Energy Cost Before Optimization (with penalty): " << beforeEnergy << "\n";
+    cout << "Optimized Total Energy Cost:                    " << gBestFit << "\n\n";
+
+    cout << "Optimized Customer Allocation per EV:\n";
+    for (int v = 0; v < NUM_EV; v++) {
+        cout << "EV " << setw(2) << v + 1 << " -> Customers: " << assignedCount[v]
+             << " | Battery Used: " << evLoad[v] << "/" << batteryCap[v] << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Energy demands for 30 customers and battery capacities for 10 electric vehicles are initialized inside the program.
+
+4. Output:
+Energy Cost Before Optimization (with penalty): 15980.00
+Optimized Total Energy Cost:                    180.00
+
+Optimized Customer Allocation per EV:
+EV  1 -> Customers: 3 | Battery Used: 19.00/22.00
+EV  2 -> Customers: 3 | Battery Used: 12.00/22.00
+EV  3 -> Customers: 4 | Battery Used: 22.00/22.00
+EV  4 -> Customers: 4 | Battery Used: 20.00/22.00
+EV  5 -> Customers: 3 | Battery Used: 20.00/22.00
+EV  6 -> Customers: 2 | Battery Used: 20.00/22.00
+EV  7 -> Customers: 3 | Battery Used: 22.00/22.00
+EV  8 -> Customers: 3 | Battery Used: 20.00/22.00
+EV  9 -> Customers: 2 | Battery Used: 12.00/22.00
+EV 10 -> Customers: 3 | Battery Used: 13.00/22.00
+
+5. Summary / Explanation of Code and Working:
+Each particle maps 30 customers to 10 electric vehicles. The fitness function sums energy consumption and penalizes battery capacity overloads, comparing the unoptimized baseline against the PSO-optimized fleet allocation.

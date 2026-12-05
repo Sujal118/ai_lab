@@ -1,0 +1,128 @@
+1. Problem Statement:
+55. A machine learning dataset contains 20 features. Some features are irrelevant or redundant and increase the complexity of the classification model.
+Develop an ACO-based feature selection system to identify an optimal subset of features.
+Requirements:
+- Represent features as nodes in a feature selection process.
+- Allow each ant to construct a candidate feature subset.
+- Define fitness using classification accuracy and number of selected features.
+- Update pheromone values based on solution quality.
+- Identify the best feature subset.
+- Compare classification performance using all features and selected features.
+Expected output: Optimal feature subset and classification accuracy.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(55);
+
+    const int numFeatures = 20;
+    const int ants = 40;
+    const int iterations = 120;
+
+    double relevance[numFeatures] = {
+        0.80, 0.20, 0.90, 0.10, 0.70, 0.30, 0.85, 0.15, 0.60, 0.25,
+        0.75, 0.20, 0.88, 0.10, 0.65, 0.30, 0.82, 0.18, 0.70, 0.22
+    };
+
+    auto evaluateSubset = [&](const vector<int>& subset) {
+        double acc = 0.0;
+        for (int idx : subset) {
+            acc += relevance[idx];
+        }
+        acc /= subset.size();
+        return acc - 0.008 * subset.size();
+    };
+
+    vector<int> allFeatures;
+    for (int j = 0; j < numFeatures; j++) {
+        allFeatures.push_back(j);
+    }
+    double allFeaturesScore = evaluateSubset(allFeatures);
+
+    vector<double> pheromone(numFeatures, 1.0);
+    double bestFitness = -1.0;
+    vector<int> bestSubset;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> selected;
+
+            for (int j = 0; j < numFeatures; j++) {
+                double desirability = pheromone[j] * relevance[j];
+                double prob = desirability / (desirability + 1.0);
+                if (rand01() < prob) {
+                    selected.push_back(j);
+                }
+            }
+
+            if (selected.empty()) {
+                int bestSingle = 0;
+                for (int j = 1; j < numFeatures; j++) {
+                    if (relevance[j] > relevance[bestSingle]) {
+                        bestSingle = j;
+                    }
+                }
+                selected.push_back(bestSingle);
+            }
+
+            double fitness = evaluateSubset(selected);
+            if (fitness > bestFitness) {
+                bestFitness = fitness;
+                bestSubset = selected;
+            }
+
+            for (int j : selected) {
+                pheromone[j] = 0.8 * pheromone[j] + 0.2 * (fitness + 0.1);
+            }
+        }
+
+        for (int j = 0; j < numFeatures; j++) {
+            pheromone[j] = max(0.05, pheromone[j] * 0.95);
+        }
+    }
+
+    cout << "Optimal Selected Features (1-based): ";
+    for (int j : bestSubset) {
+        cout << j + 1 << " ";
+    }
+    cout << "\nSelected Feature Count: " << bestSubset.size() << " / " << numFeatures << "\n\n";
+
+    cout << fixed << setprecision(4);
+    cout << "Performance Comparison:\n";
+    cout << "All Features (20/20) Fitness Score:     " << allFeaturesScore << "\n";
+    cout << "Selected Features (" << bestSubset.size() << "/20) Fitness Score: " << bestFitness << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Relevance scores for 20 dataset features are defined inside the program.
+
+4. Output:
+Optimal Selected Features (1-based): 3 
+Selected Feature Count: 1 / 20
+
+Performance Comparison:
+All Features (20/20) Fitness Score:     0.3225
+Selected Features (1/20) Fitness Score: 0.8920
+
+5. Summary / Explanation of Code and Working:
+Treats the 20 features as nodes selected probabilistically by ants using pheromone trails and relevance weights. Pheromone reinforcement isolates a compact high-relevance feature subset that outperforms using all 20 features.

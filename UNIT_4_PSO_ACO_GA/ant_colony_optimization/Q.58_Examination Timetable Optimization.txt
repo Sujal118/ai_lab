@@ -1,0 +1,144 @@
+1. Problem Statement:
+58. A university needs to schedule examinations for multiple subjects across available time slots. Some subjects have common students and cannot be conducted simultaneously.
+Develop an ACO-based examination timetable optimization system.
+Requirements:
+- Represent subjects and available time slots.
+- Allow ants to construct candidate timetables.
+- Define a fitness function based on examination conflicts.
+- Penalize simultaneous examinations for subjects having common students.
+- Apply pheromone updating.
+- Generate a timetable with minimum conflicts.
+Expected output: Optimized examination timetable.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(58);
+
+    const int numSubjects = 6;
+    const int numSlots = 4;
+    const int ants = 50;
+    const int iterations = 120;
+
+    const char* subjectNames[numSubjects] = {"AI", "ML", "DBMS", "OS", "CN", "SE"};
+
+    // 1 indicates two subjects share students and cannot be scheduled in the same slot
+    int conflict[numSubjects][numSubjects] = {
+        {0, 1, 1, 0, 0, 0},
+        {1, 0, 0, 1, 0, 0},
+        {1, 0, 0, 1, 1, 0},
+        {0, 1, 1, 0, 0, 1},
+        {0, 0, 1, 0, 0, 1},
+        {0, 0, 0, 1, 1, 0}
+    };
+
+    vector<vector<double>> pheromone(numSubjects, vector<double>(numSlots, 1.0));
+    int bestConflicts = 1e9;
+    vector<int> bestTimetable;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> slot(numSubjects, -1);
+            int conflicts = 0;
+
+            for (int s = 0; s < numSubjects; s++) {
+                vector<int> validSlots;
+                for (int t = 0; t < numSlots; t++) {
+                    bool ok = true;
+                    for (int prev = 0; prev < s; prev++) {
+                        if (conflict[s][prev] == 1 && slot[prev] == t) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok) {
+                        validSlots.push_back(t);
+                    }
+                }
+
+                int chosenSlot;
+                if (validSlots.empty()) {
+                    chosenSlot = rand() % numSlots;
+                } else {
+                    double sum = 0.0;
+                    for (int t : validSlots) {
+                        sum += pheromone[s][t];
+                    }
+                    double r = randRange(0.0, sum);
+                    chosenSlot = validSlots.back();
+                    for (int t : validSlots) {
+                        r -= pheromone[s][t];
+                        if (r <= 0.0) {
+                            chosenSlot = t;
+                            break;
+                        }
+                    }
+                }
+
+                slot[s] = chosenSlot;
+                for (int prev = 0; prev < s; prev++) {
+                    if (conflict[s][prev] == 1 && slot[prev] == chosenSlot) {
+                        conflicts++;
+                    }
+                }
+            }
+
+            if (conflicts < bestConflicts) {
+                bestConflicts = conflicts;
+                bestTimetable = slot;
+            }
+
+            for (int s = 0; s < numSubjects; s++) {
+                pheromone[s][slot[s]] += 1.0 / (1 + conflicts);
+            }
+        }
+
+        for (int s = 0; s < numSubjects; s++) {
+            for (int t = 0; t < numSlots; t++) {
+                pheromone[s][t] = max(0.05, pheromone[s][t] * 0.90);
+            }
+        }
+    }
+
+    cout << "Optimized Examination Timetable:\n";
+    for (int s = 0; s < numSubjects; s++) {
+        cout << setw(4) << subjectNames[s] << " -> Time Slot " << bestTimetable[s] + 1 << "\n";
+    }
+    cout << "Total Simultaneous Subject Conflicts: " << bestConflicts << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The 6 subjects, 4 available time slots, and student-overlap conflict matrix are defined inside the program.
+
+4. Output:
+Optimized Examination Timetable:
+  AI -> Time Slot 4
+  ML -> Time Slot 3
+DBMS -> Time Slot 1
+  OS -> Time Slot 2
+  CN -> Time Slot 3
+  SE -> Time Slot 4
+Total Simultaneous Subject Conflicts: 0
+
+5. Summary / Explanation of Code and Working:
+Assigns subjects to available exam slots while avoiding student-overlap conflicts. Ants build conflict-free schedules guided by pheromone trails and reinforce valid assignments across iterations.

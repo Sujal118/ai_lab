@@ -1,0 +1,141 @@
+1. Problem Statement:
+54. A municipality wants to establish a water distribution network connecting a central reservoir to multiple residential areas. Different pipeline connections have different installation costs.
+Develop an ACO-based optimization system to identify a low-cost network connecting all required locations.
+Requirements:
+- Represent water distribution points as graph nodes.
+- Define pipeline installation costs.
+- Initialize pheromone values.
+- Define heuristic information using installation costs.
+- Apply pheromone evaporation and deposition.
+- Identify a low-cost connected network.
+Expected output: Optimized pipeline network and total installation cost.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(54);
+
+    const int n = 6; // Node 0 = Reservoir, Nodes 1..5 = Residential Areas
+    const int ants = 30;
+    const int iterations = 100;
+
+    int installCost[n][n] = {
+        {0, 4, 3, 0, 0, 0},
+        {4, 0, 2, 5, 0, 0},
+        {3, 2, 0, 3, 6, 0},
+        {0, 5, 3, 0, 2, 4},
+        {0, 0, 6, 2, 0, 1},
+        {0, 0, 0, 4, 1, 0}
+    };
+
+    vector<vector<double>> pheromone(n, vector<double>(n, 1.0));
+    int bestCost = 1e9;
+    vector<pair<int, int>> bestEdges;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<bool> connected(n, false);
+            connected[0] = true;
+            vector<pair<int, int>> edges;
+            int totalCost = 0;
+
+            while ((int)edges.size() < n - 1) {
+                vector<tuple<int, int, double>> options;
+                double sum = 0.0;
+
+                for (int u = 0; u < n; u++) {
+                    if (connected[u]) {
+                        for (int v = 0; v < n; v++) {
+                            if (!connected[v] && installCost[u][v] > 0) {
+                                double weight = pheromone[u][v] / pow(installCost[u][v], 2);
+                                options.push_back({u, v, weight});
+                                sum += weight;
+                            }
+                        }
+                    }
+                }
+
+                if (options.empty()) {
+                    break;
+                }
+
+                double r = randRange(0.0, sum);
+                int chosenU = -1, chosenV = -1;
+                for (int i = 0; i < (int)options.size(); i++) {
+                    r -= get<2>(options[i]);
+                    if (r <= 0.0) {
+                        chosenU = get<0>(options[i]);
+                        chosenV = get<1>(options[i]);
+                        break;
+                    }
+                }
+                if (chosenU == -1) {
+                    chosenU = get<0>(options.back());
+                    chosenV = get<1>(options.back());
+                }
+
+                edges.push_back({chosenU, chosenV});
+                totalCost += installCost[chosenU][chosenV];
+                connected[chosenV] = true;
+            }
+
+            if ((int)edges.size() == n - 1) {
+                if (totalCost < bestCost) {
+                    bestCost = totalCost;
+                    bestEdges = edges;
+                }
+                for (auto [u, v] : edges) {
+                    pheromone[u][v] += 10.0 / totalCost;
+                    pheromone[v][u] += 10.0 / totalCost;
+                }
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                pheromone[i][j] = max(0.05, pheromone[i][j] * 0.85);
+            }
+        }
+    }
+
+    cout << "Optimized Pipeline Network Connections:\n";
+    for (auto [u, v] : bestEdges) {
+        cout << "Node " << u << " -- Node " << v << " (Installation Cost: " << installCost[u][v] << ")\n";
+    }
+    cout << "Minimum Total Installation Cost: " << bestCost << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The water reservoir, residential area nodes, and pipeline installation costs are defined inside the program.
+
+4. Output:
+Optimized Pipeline Network Connections:
+Node 0 -- Node 2 (Installation Cost: 3)
+Node 2 -- Node 1 (Installation Cost: 2)
+Node 2 -- Node 3 (Installation Cost: 3)
+Node 3 -- Node 4 (Installation Cost: 2)
+Node 4 -- Node 5 (Installation Cost: 1)
+Minimum Total Installation Cost: 11 units
+
+5. Summary / Explanation of Code and Working:
+Constructs a low-cost spanning tree connecting the central reservoir (node 0) to all residential areas. Ants add pipelines probabilistically based on pheromone strength and inverse installation cost.

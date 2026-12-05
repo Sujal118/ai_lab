@@ -1,0 +1,160 @@
+1. Problem Statement:
+26. A delivery company operates 10 electric vehicles to deliver packages to 30 customers. Each vehicle has a limited battery capacity, and the delivery locations have different energy requirements.
+Develop a Genetic Algorithm to minimize the total energy consumption while satisfying delivery requirements.
+Requirements:
+- Represent vehicle routes as chromosomes.
+- Define fitness based on total energy consumption.
+- Include vehicle capacity and battery constraints.
+- Apply crossover and mutation.
+- Ensure all customers are assigned to vehicles.
+- Display the optimized delivery routes and energy consumption.
+Expected output: Energy-efficient vehicle allocation and delivery routes.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_EV = 10;
+const int NUM_CUST = 30;
+int demand[NUM_CUST];
+int batteryCap[NUM_EV];
+
+double evaluateEnergy(const vector<int>& assign) {
+    int load[NUM_EV] = {0};
+    double totalEnergy = 0.0;
+
+    for (int c = 0; c < NUM_CUST; c++) {
+        int ev = assign[c];
+        load[ev] += demand[c];
+        totalEnergy += demand[c] * (2 + ((c * 13 + ev * 7) % 9));
+    }
+
+    // Penalize any EV exceeding its battery/load limit
+    for (int v = 0; v < NUM_EV; v++) {
+        if (load[v] > batteryCap[v]) {
+            totalEnergy += 1000.0 * (load[v] - batteryCap[v]);
+        }
+    }
+    return totalEnergy;
+}
+
+int main() {
+    srand(42);
+
+    for (int c = 0; c < NUM_CUST; c++) {
+        demand[c] = 1 + ((c * 7) % 5);
+    }
+    for (int v = 0; v < NUM_EV; v++) {
+        batteryCap[v] = 12;
+    }
+
+    int popSize = 150;
+    int generations = 450;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_CUST));
+    for (int i = 0; i < popSize; i++) {
+        for (int c = 0; c < NUM_CUST; c++) {
+            pop[i][c] = randint(0, NUM_EV - 1);
+        }
+    }
+
+    vector<int> bestAssign = pop[0];
+    double bestEnergy = evaluateEnergy(bestAssign);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluateEnergy(a) < evaluateEnergy(b);
+        });
+
+        double currentEnergy = evaluateEnergy(pop[0]);
+        if (currentEnergy < bestEnergy) {
+            bestEnergy = currentEnergy;
+            bestAssign = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluateEnergy(pop[a]) < evaluateEnergy(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluateEnergy(pop[c]) < evaluateEnergy(pop[d])) ? pop[c] : pop[d];
+
+            // Uniform crossover
+            vector<int> child(NUM_CUST);
+            for (int k = 0; k < NUM_CUST; k++) {
+                child[k] = (rand01() < 0.5) ? p1[k] : p2[k];
+            }
+
+            // Mutation
+            if (rand01() < 0.30) {
+                int k = randint(0, NUM_CUST - 1);
+                child[k] = randint(0, NUM_EV - 1);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    int load[NUM_EV] = {0};
+    for (int c = 0; c < NUM_CUST; c++) {
+        load[bestAssign[c]] += demand[c];
+    }
+
+    cout << "Optimized EV Delivery Allocation:\n";
+    for (int v = 0; v < NUM_EV; v++) {
+        cout << "EV " << setw(2) << v + 1 << ": Customers -> ";
+        for (int c = 0; c < NUM_CUST; c++) {
+            if (bestAssign[c] == v) {
+                cout << c + 1 << " ";
+            }
+        }
+        cout << "| Battery Load: " << load[v] << "/" << batteryCap[v] << "\n";
+    }
+    cout << "Total Energy Consumption: " << bestEnergy << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Delivery energy requirements for 30 customers and battery capacities for 10 electric vehicles are initialized inside the program.
+
+4. Output:
+Optimized EV Delivery Allocation:
+EV  1: Customers -> 1 10 28 | Battery Load: 10/12
+EV  2: Customers -> 6 15 24 | Battery Load: 7/12
+EV  3: Customers -> 2 11 20 29 | Battery Load: 10/12
+EV  4: Customers -> 7 16 25 | Battery Load: 8/12
+EV  5: Customers -> 3 12 30 | Battery Load: 12/12
+EV  6: Customers -> 8 17 26 | Battery Load: 9/12
+EV  7: Customers -> 4 13 22 | Battery Load: 10/12
+EV  8: Customers -> 9 18 27 | Battery Load: 10/12
+EV  9: Customers -> 5 14 21 23 | Battery Load: 12/12
+EV 10: Customers -> 19 | Battery Load: 2/12
+Total Energy Consumption: 181 units
+
+5. Summary / Explanation of Code and Working:
+Each chromosome assigns every one of the 30 customers to one of the 10 electric vehicles. The fitness function minimizes total energy usage while adding a large penalty if any vehicle exceeds its battery capacity.

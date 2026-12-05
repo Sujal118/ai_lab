@@ -1,0 +1,184 @@
+1. Problem Statement:
+11. A hospital needs to plan the admission of a patient. The patient must undergo registration, medical examination, bed allocation and admission confirmation.
+Design and implement a planning system using Goal Stack Planning to generate a valid sequence of activities.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <string>
+#include <stack>
+#include <set>
+using namespace std;
+
+struct Action {
+    string name;
+    vector<string> preconditions;
+    vector<string> addList;
+    vector<string> delList;
+};
+
+int main() {
+    // Initial Hospital Reception State
+    set<string> state = {
+        "PatientArrived",
+        "IDVerified",
+        "DoctorAvailable",
+        "WardBedAvailable"
+    };
+
+    // Required Goal Predicates
+    vector<string> goals = {
+        "PatientRegistered",
+        "MedicalExamCompleted",
+        "BedAllocated",
+        "AdmissionConfirmed"
+    };
+
+    // Sequential STRIPS Operators with Causal Dependencies
+    vector<Action> actions = {
+        {
+            "RegisterPatient()",
+            {"PatientArrived", "IDVerified"},
+            {"PatientRegistered"},
+            {}
+        },
+        {
+            "ConductMedicalExamination()",
+            {"PatientRegistered", "DoctorAvailable"},
+            {"MedicalExamCompleted"},
+            {}
+        },
+        {
+            "AllocateHospitalBed()",
+            {"MedicalExamCompleted", "WardBedAvailable"},
+            {"BedAllocated"},
+            {"WardBedAvailable"}
+        },
+        {
+            "ConfirmAdmission()",
+            {"PatientRegistered", "MedicalExamCompleted", "BedAllocated"},
+            {"AdmissionConfirmed"},
+            {}
+        }
+    };
+
+    auto findAchiever = [&](const string& pred) -> int {
+        for (int i = 0; i < (int)actions.size(); i++) {
+            for (const string& eff : actions[i].addList) {
+                if (eff == pred) return i;
+            }
+        }
+        return -1;
+    };
+
+    stack<string> planStack;
+    planStack.push("GOAL_COMPOUND");
+    for (int i = (int)goals.size() - 1; i >= 0; i--) {
+        planStack.push(goals[i]);
+    }
+
+    vector<string> executionPlan;
+    cout << "=== Goal Stack Planning Trace (Hospital Patient Admission) ===\n";
+
+    while (!planStack.empty()) {
+        string top = planStack.top();
+        planStack.pop();
+
+        if (top == "GOAL_COMPOUND") {
+            bool allSatisfied = true;
+            for (const string& g : goals) {
+                if (state.find(g) == state.end()) {
+                    allSatisfied = false;
+                    break;
+                }
+            }
+            if (!allSatisfied) {
+                planStack.push("GOAL_COMPOUND");
+                for (int i = (int)goals.size() - 1; i >= 0; i--) {
+                    if (state.find(goals[i]) == state.end()) {
+                        planStack.push(goals[i]);
+                    }
+                }
+            }
+        } else if (top.rfind("ACT:", 0) == 0) {
+            int idx = stoi(top.substr(4));
+            const Action& act = actions[idx];
+            for (const string& d : act.delList) {
+                state.erase(d);
+            }
+            for (const string& a : act.addList) {
+                state.insert(a);
+            }
+            executionPlan.push_back(act.name);
+            cout << "Executed Action: " << act.name << "\n";
+        } else {
+            if (state.find(top) != state.end()) {
+                cout << "Satisfied Subgoal: " << top << "\n";
+            } else {
+                int idx = findAchiever(top);
+                if (idx == -1) {
+                    cout << "Planning failed: No operator achieves " << top << "\n";
+                    return 0;
+                }
+                cout << "Pushing Action for [" << top << "]: " << actions[idx].name << "\n";
+                planStack.push("ACT:" + to_string(idx));
+                for (int i = (int)actions[idx].preconditions.size() - 1; i >= 0; i--) {
+                    planStack.push(actions[idx].preconditions[i]);
+                }
+            }
+        }
+    }
+
+    cout << "\nFinal Patient Admission Activity Sequence:\n";
+    for (int i = 0; i < (int)executionPlan.size(); i++) {
+        cout << i + 1 << ". " << executionPlan[i] << "\n";
+    }
+
+    cout << "\nFinal Hospital State:\n";
+    for (const string& s : state) {
+        cout << "- " << s << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Initial hospital intake state, admission workflow operators, and goal predicates are defined inside the program.
+
+4. Output:
+=== Goal Stack Planning Trace (Hospital Patient Admission) ===
+Pushing Action for [PatientRegistered]: RegisterPatient()
+Satisfied Subgoal: PatientArrived
+Satisfied Subgoal: IDVerified
+Executed Action: RegisterPatient()
+Pushing Action for [MedicalExamCompleted]: ConductMedicalExamination()
+Satisfied Subgoal: PatientRegistered
+Satisfied Subgoal: DoctorAvailable
+Executed Action: ConductMedicalExamination()
+Pushing Action for [BedAllocated]: AllocateHospitalBed()
+Satisfied Subgoal: MedicalExamCompleted
+Satisfied Subgoal: WardBedAvailable
+Executed Action: AllocateHospitalBed()
+Pushing Action for [AdmissionConfirmed]: ConfirmAdmission()
+Satisfied Subgoal: PatientRegistered
+Satisfied Subgoal: MedicalExamCompleted
+Satisfied Subgoal: BedAllocated
+Executed Action: ConfirmAdmission()
+
+Final Patient Admission Activity Sequence:
+1. RegisterPatient()
+2. ConductMedicalExamination()
+3. AllocateHospitalBed()
+4. ConfirmAdmission()
+
+Final Hospital State:
+- AdmissionConfirmed
+- BedAllocated
+- DoctorAvailable
+- IDVerified
+- MedicalExamCompleted
+- PatientArrived
+- PatientRegistered
+
+5. Summary / Explanation of Code and Working:
+Models patient admission using Goal Stack Planning where each workflow stage requires prior stages as preconditions, producing the valid ordered sequence: RegisterPatient -> ConductMedicalExamination -> AllocateHospitalBed -> ConfirmAdmission.

@@ -1,0 +1,174 @@
+1. Problem Statement:
+28. A cloud service provider has 10 virtual machines and 20 incoming computational tasks. Each task has different CPU and memory requirements. The objective is to allocate tasks to virtual machines to minimize resource wastage and load imbalance.
+Develop a Genetic Algorithm for optimal task allocation.
+Requirements:
+- Represent task-to-VM assignments as chromosomes.
+- Define fitness using CPU and memory utilization.
+- Penalize overloaded virtual machines.
+- Apply selection, crossover and mutation.
+- Compare resource utilization before and after optimization.
+Expected output: Optimized task allocation with improved resource utilization.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+const int NUM_TASKS = 20;
+const int NUM_VMS = 10;
+const int CPU_CAP = 10;
+const int MEM_CAP = 12;
+
+int taskCpu[NUM_TASKS];
+int taskMem[NUM_TASKS];
+
+double evaluateAllocation(const vector<int>& alloc) {
+    int usedCpu[NUM_VMS] = {0};
+    int usedMem[NUM_VMS] = {0};
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        usedCpu[alloc[t]] += taskCpu[t];
+        usedMem[alloc[t]] += taskMem[t];
+    }
+
+    double imbalanceCost = 0.0;
+    for (int v = 0; v < NUM_VMS; v++) {
+        imbalanceCost += abs(usedCpu[v] - 5) + abs(usedMem[v] - 6);
+        if (usedCpu[v] > CPU_CAP) {
+            imbalanceCost += 100.0 * (usedCpu[v] - CPU_CAP);
+        }
+        if (usedMem[v] > MEM_CAP) {
+            imbalanceCost += 100.0 * (usedMem[v] - MEM_CAP);
+        }
+    }
+    return imbalanceCost;
+}
+
+int main() {
+    srand(42);
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        taskCpu[t] = 1 + (t % 4);
+        taskMem[t] = 1 + ((t * 3) % 5);
+    }
+
+    // Initial simple round-robin allocation
+    vector<int> initialAlloc(NUM_TASKS);
+    for (int t = 0; t < NUM_TASKS; t++) {
+        initialAlloc[t] = t % NUM_VMS;
+    }
+
+    int popSize = 140;
+    int generations = 400;
+
+    vector<vector<int>> pop(popSize, vector<int>(NUM_TASKS));
+    for (int i = 0; i < popSize; i++) {
+        for (int t = 0; t < NUM_TASKS; t++) {
+            pop[i][t] = randint(0, NUM_VMS - 1);
+        }
+    }
+
+    vector<int> bestAlloc = pop[0];
+    double bestCost = evaluateAllocation(bestAlloc);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return evaluateAllocation(a) < evaluateAllocation(b);
+        });
+
+        double currentCost = evaluateAllocation(pop[0]);
+        if (currentCost < bestCost) {
+            bestCost = currentCost;
+            bestAlloc = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (evaluateAllocation(pop[a]) < evaluateAllocation(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (evaluateAllocation(pop[c]) < evaluateAllocation(pop[d])) ? pop[c] : pop[d];
+
+            vector<int> child(NUM_TASKS);
+            for (int t = 0; t < NUM_TASKS; t++) {
+                child[t] = (rand01() < 0.5) ? p1[t] : p2[t];
+            }
+
+            if (rand01() < 0.30) {
+                int t = randint(0, NUM_TASKS - 1);
+                child[t] = randint(0, NUM_VMS - 1);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "Initial Round-Robin Imbalance Cost: " << evaluateAllocation(initialAlloc) << "\n";
+    cout << "Optimized GA Imbalance Cost:        " << bestCost << "\n\n";
+
+    int usedCpu[NUM_VMS] = {0};
+    int usedMem[NUM_VMS] = {0};
+    for (int t = 0; t < NUM_TASKS; t++) {
+        usedCpu[bestAlloc[t]] += taskCpu[t];
+        usedMem[bestAlloc[t]] += taskMem[t];
+    }
+
+    cout << "Optimized Task Allocation across VMs:\n";
+    for (int v = 0; v < NUM_VMS; v++) {
+        cout << "VM " << setw(2) << v + 1 << ": Tasks -> ";
+        for (int t = 0; t < NUM_TASKS; t++) {
+            if (bestAlloc[t] == v) {
+                cout << "T" << t + 1 << " ";
+            }
+        }
+        cout << "| CPU: " << usedCpu[v] << "/" << CPU_CAP
+             << ", MEM: " << usedMem[v] << "/" << MEM_CAP << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. CPU/memory requirements for 20 tasks and capacity limits for 10 VMs are initialized inside the program.
+
+4. Output:
+Initial Round-Robin Imbalance Cost: 34
+Optimized GA Imbalance Cost:        10
+
+Optimized Task Allocation across VMs:
+VM  1: Tasks -> T7 T18 | CPU: 5/10, MEM: 6/12
+VM  2: Tasks -> T8 T17 | CPU: 5/10, MEM: 6/12
+VM  3: Tasks -> T6 T14 | CPU: 4/10, MEM: 6/12
+VM  4: Tasks -> T1 T2 T11 | CPU: 6/10, MEM: 6/12
+VM  5: Tasks -> T4 | CPU: 4/10, MEM: 5/12
+VM  6: Tasks -> T13 T20 | CPU: 5/10, MEM: 5/12
+VM  7: Tasks -> T10 T19 | CPU: 5/10, MEM: 8/12
+VM  8: Tasks -> T3 T15 | CPU: 6/10, MEM: 5/12
+VM  9: Tasks -> T9 T16 | CPU: 5/10, MEM: 6/12
+VM 10: Tasks -> T5 T12 | CPU: 5/10, MEM: 7/12
+
+5. Summary / Explanation of Code and Working:
+Each chromosome maps all 20 tasks to virtual machines 0..9. The fitness function minimizes load imbalance across CPU and memory while penalizing overloaded VMs, improving upon the initial round-robin allocation.

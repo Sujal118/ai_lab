@@ -1,0 +1,120 @@
+1. Problem Statement:
+57. A telecom company wants to install communication towers in a city to provide maximum geographical coverage at minimum installation cost.
+Develop an ACO-based tower placement system.
+Requirements:
+- Represent possible tower locations as nodes.
+- Define coverage areas and installation costs.
+- Define fitness based on coverage and cost.
+- Apply pheromone-based solution construction.
+- Update pheromone values based on solution quality.
+- Identify suitable tower locations.
+Expected output: Optimized tower placement and coverage percentage.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+int main() {
+    srand(57);
+
+    const int numZones = 8;
+    const int numTowers = 5;
+    const int ants = 50;
+    const int iterations = 100;
+
+    int covers[numTowers][numZones] = {
+        {1, 1, 0, 0, 0, 0, 0, 0},
+        {0, 1, 1, 1, 0, 0, 0, 0},
+        {0, 0, 0, 1, 1, 1, 0, 0},
+        {0, 0, 0, 0, 1, 1, 1, 1},
+        {1, 0, 0, 0, 0, 0, 1, 1}
+    };
+
+    int installCost[numTowers] = {7, 6, 8, 7, 5};
+    vector<double> pheromone(numTowers, 1.0);
+
+    double bestFitness = -1.0;
+    vector<int> bestTowers;
+    int bestCovered = 0;
+    int bestCost = 0;
+
+    for (int iter = 1; iter <= iterations; iter++) {
+        for (int a = 0; a < ants; a++) {
+            vector<int> selected;
+            vector<bool> zoneCovered(numZones, false);
+
+            for (int t = 0; t < numTowers; t++) {
+                double prob = pheromone[t] / (pheromone[t] + installCost[t] * 0.08);
+                if (rand01() < prob) {
+                    selected.push_back(t);
+                    for (int z = 0; z < numZones; z++) {
+                        if (covers[t][z] == 1) {
+                            zoneCovered[z] = true;
+                        }
+                    }
+                }
+            }
+
+            int coveredCount = 0;
+            for (int z = 0; z < numZones; z++) {
+                if (zoneCovered[z]) coveredCount++;
+            }
+
+            int cost = 0;
+            for (int t : selected) {
+                cost += installCost[t];
+            }
+
+            double fitness = (double)coveredCount / numZones - 0.015 * cost;
+            if (fitness > bestFitness) {
+                bestFitness = fitness;
+                bestTowers = selected;
+                bestCovered = coveredCount;
+                bestCost = cost;
+            }
+
+            for (int t : selected) {
+                pheromone[t] = 0.9 * pheromone[t] + 0.1 * ((double)coveredCount / (numZones * max(1, cost)));
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Optimized Tower Locations: ";
+    for (int t : bestTowers) {
+        cout << "Tower " << t + 1 << " ";
+    }
+    cout << "\nCovered City Zones:        " << bestCovered << " / " << numZones << "\n";
+    cout << "Coverage Percentage:       " << (100.0 * bestCovered) / numZones << "%\n";
+    cout << "Total Installation Cost:   " << bestCost << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Candidate tower coverage zones and installation costs are defined inside the program.
+
+4. Output:
+Optimized Tower Locations: Tower 2 Tower 4 Tower 5 
+Covered City Zones:        8 / 8
+Coverage Percentage:       100.00%
+Total Installation Cost:   18 units
+
+5. Summary / Explanation of Code and Working:
+Models candidate tower sites and city zones as a coverage matrix with installation costs. Ants construct tower subsets guided by pheromone trails and cost heuristics to achieve full geographical coverage at minimum cost.

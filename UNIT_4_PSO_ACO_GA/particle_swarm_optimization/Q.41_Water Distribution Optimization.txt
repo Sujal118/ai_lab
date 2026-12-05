@@ -1,0 +1,139 @@
+1. Problem Statement:
+41. A municipality supplies water to five residential areas through a network of pipelines and pumps. Each area has a different water demand, and pumping water incurs energy costs.
+Develop a PSO-based optimization system to minimize pumping energy while satisfying the water demand of all residential areas.
+Requirements:
+- Represent particles as water flow allocations.
+- Define fitness using total pumping energy.
+- Consider pipeline capacity constraints.
+- Ensure minimum water demand is satisfied.
+- Display the optimized water distribution.
+Expected output: Energy-efficient water distribution plan.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_AREAS = 5;
+double minDemand[NUM_AREAS] = {20.0, 25.0, 18.0, 22.0, 15.0};
+double pipeCap[NUM_AREAS]   = {30.0, 30.0, 25.0, 30.0, 20.0};
+double pumpPrice[NUM_AREAS] = {1.0, 1.2, 1.1, 1.4, 1.3};
+
+double evaluatePumpingEnergy(const vector<double>& flow) {
+    double energy = 0.0;
+    double penalty = 0.0;
+
+    for (int i = 0; i < NUM_AREAS; i++) {
+        energy += pumpPrice[i] * flow[i] * flow[i];
+        if (flow[i] > pipeCap[i]) {
+            penalty += 100.0 * (flow[i] - pipeCap[i]);
+        }
+        if (flow[i] < minDemand[i]) {
+            penalty += 1000.0 * (minDemand[i] - flow[i]);
+        }
+    }
+    return energy + penalty;
+}
+
+int main() {
+    srand(41);
+
+    const int numParticles = 40;
+    const int maxIter = 250;
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(NUM_AREAS));
+    vector<vector<double>> vel(numParticles, vector<double>(NUM_AREAS, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(NUM_AREAS));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int a = 0; a < NUM_AREAS; a++) {
+            pos[i][a] = randRange(0.0, pipeCap[a]);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluatePumpingEnergy(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int a = 0; a < NUM_AREAS; a++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][a] = w * vel[i][a]
+                          + c1 * r1 * (pBest[i][a] - pos[i][a])
+                          + c2 * r2 * (gBest[a] - pos[i][a]);
+
+                pos[i][a] = clampValue(pos[i][a] + vel[i][a], 0.0, pipeCap[a]);
+            }
+
+            double fit = evaluatePumpingEnergy(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Optimized Municipal Water Distribution Plan:\n";
+    for (int a = 0; a < NUM_AREAS; a++) {
+        cout << "Area " << a + 1 << ": " << gBest[a]
+             << " ML/day (Demand: " << minDemand[a] << ", Max Pipe Cap: " << pipeCap[a] << ")\n";
+    }
+    cout << "Minimum Total Pumping Energy Cost: " << gBestFit << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Minimum water demands, pipeline capacities, and pumping energy coefficients for the 5 residential areas are defined inside the program.
+
+4. Output:
+Optimized Municipal Water Distribution Plan:
+Area 1: 20.00 ML/day (Demand: 20.00, Max Pipe Cap: 30.00)
+Area 2: 25.00 ML/day (Demand: 25.00, Max Pipe Cap: 30.00)
+Area 3: 18.00 ML/day (Demand: 18.00, Max Pipe Cap: 25.00)
+Area 4: 22.00 ML/day (Demand: 22.00, Max Pipe Cap: 30.00)
+Area 5: 15.00 ML/day (Demand: 15.00, Max Pipe Cap: 20.00)
+Minimum Total Pumping Energy Cost: 2476.50 units
+
+5. Summary / Explanation of Code and Working:
+Each particle represents water flow allocations for 5 residential areas bounded by pipeline capacities. PSO minimizes pumping energy while penalizing any shortfall below minimum area water demand.

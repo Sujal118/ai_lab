@@ -1,0 +1,160 @@
+1. Problem Statement:
+25. A university needs to schedule examinations for 10 subjects across five days with three available time slots per day. Some subjects have common students, and therefore they cannot be scheduled simultaneously. The objective is to minimize examination conflicts and distribute examinations efficiently.
+Develop a Genetic Algorithm for examination timetable optimization.
+Requirements:
+- Represent each chromosome as a timetable.
+- Define a fitness function that penalizes examination conflicts.
+- Apply selection, crossover and mutation.
+- Ensure that conflicting subjects are not scheduled simultaneously.
+- Display the optimized timetable and fitness score.
+Expected output: Conflict-free or minimum-conflict examination timetable.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <utility>
+#include <tuple>
+#include <numeric>
+using namespace std;
+
+int randint(int l, int r) {
+    return l + rand() % (r - l + 1);
+}
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+// Pairs of subjects that share common students
+vector<pair<int, int>> conflicts = {
+    {0, 1}, {0, 3}, {1, 2}, {1, 5}, {2, 4},
+    {3, 4}, {3, 6}, {4, 7}, {5, 6}, {5, 8},
+    {6, 9}, {7, 8}, {8, 9}
+};
+
+int countConflicts(const vector<int>& timetable) {
+    int bad = 0;
+    for (int i = 0; i < (int)conflicts.size(); i++) {
+        int s1 = conflicts[i].first;
+        int s2 = conflicts[i].second;
+        if (timetable[s1] == timetable[s2]) {
+            bad++;
+        }
+    }
+    return bad;
+}
+
+// Lower penalty means better timetable
+int calculatePenalty(const vector<int>& timetable) {
+    int bad = countConflicts(timetable);
+    int usedSlots[15] = {0};
+    for (int s = 0; s < 10; s++) {
+        usedSlots[timetable[s]]++;
+    }
+
+    int distinctSlots = 0;
+    for (int slot = 0; slot < 15; slot++) {
+        if (usedSlots[slot] > 0) {
+            distinctSlots++;
+        }
+    }
+    return bad * 100 + (10 - distinctSlots) * 2;
+}
+
+int main() {
+    srand(42);
+
+    int numSubjects = 10;
+    int totalSlots = 15; // 5 days * 3 slots per day
+    int popSize = 120;
+    int generations = 400;
+
+    vector<vector<int>> pop(popSize, vector<int>(numSubjects));
+    for (int i = 0; i < popSize; i++) {
+        for (int s = 0; s < numSubjects; s++) {
+            pop[i][s] = randint(0, totalSlots - 1);
+        }
+    }
+
+    vector<int> bestTimetable = pop[0];
+    int bestPenalty = calculatePenalty(bestTimetable);
+
+    for (int gen = 1; gen <= generations; gen++) {
+        sort(pop.begin(), pop.end(), [](const vector<int>& a, const vector<int>& b) {
+            return calculatePenalty(a) < calculatePenalty(b);
+        });
+
+        int currentPenalty = calculatePenalty(pop[0]);
+        if (currentPenalty < bestPenalty) {
+            bestPenalty = currentPenalty;
+            bestTimetable = pop[0];
+        }
+
+        vector<vector<int>> nextPop;
+        nextPop.push_back(pop[0]);
+        nextPop.push_back(pop[1]);
+
+        while ((int)nextPop.size() < popSize) {
+            int a = randint(0, popSize - 1);
+            int b = randint(0, popSize - 1);
+            vector<int> p1 = (calculatePenalty(pop[a]) < calculatePenalty(pop[b])) ? pop[a] : pop[b];
+
+            int c = randint(0, popSize - 1);
+            int d = randint(0, popSize - 1);
+            vector<int> p2 = (calculatePenalty(pop[c]) < calculatePenalty(pop[d])) ? pop[c] : pop[d];
+
+            // Single-point crossover
+            int point = randint(1, numSubjects - 1);
+            vector<int> child(numSubjects);
+            for (int s = 0; s < numSubjects; s++) {
+                child[s] = (s < point) ? p1[s] : p2[s];
+            }
+
+            // Random slot mutation
+            if (rand01() < 0.30) {
+                int s = randint(0, numSubjects - 1);
+                child[s] = randint(0, totalSlots - 1);
+            }
+
+            nextPop.push_back(child);
+        }
+        pop = nextPop;
+    }
+
+    cout << "Optimized Examination Timetable:\n";
+    for (int s = 0; s < numSubjects; s++) {
+        int day = bestTimetable[s] / 3 + 1;
+        int slot = bestTimetable[s] % 3 + 1;
+        cout << "Subject " << setw(2) << s + 1 << " -> Day " << day << ", Slot " << slot << "\n";
+    }
+    cout << "Total Conflicts: " << countConflicts(bestTimetable) << "\n";
+    cout << "Fitness Penalty Score (0 is ideal): " << bestPenalty << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The subject conflict pairs and 15 available exam slots (5 days x 3 slots) are defined inside the program.
+
+4. Output:
+Optimized Examination Timetable:
+Subject  1 -> Day 2, Slot 3
+Subject  2 -> Day 1, Slot 3
+Subject  3 -> Day 3, Slot 3
+Subject  4 -> Day 5, Slot 3
+Subject  5 -> Day 1, Slot 2
+Subject  6 -> Day 5, Slot 1
+Subject  7 -> Day 3, Slot 1
+Subject  8 -> Day 1, Slot 1
+Subject  9 -> Day 3, Slot 2
+Subject 10 -> Day 4, Slot 2
+Total Conflicts: 0
+Fitness Penalty Score (0 is ideal): 0
+
+5. Summary / Explanation of Code and Working:
+Each chromosome maps the 10 subjects to slots 0..14. The fitness function heavily penalizes overlapping slots for conflicting subject pairs while encouraging exams to be spread across distinct slots using single-point crossover and random mutation.

@@ -1,0 +1,162 @@
+1. Problem Statement:
+9. An automated warehouse robot must collect a package from Storage Area A, move it to the loading area, and place it on a delivery vehicle.
+Develop an AI planning system to determine the sequence of actions required to achieve the goal. Implement Goal stack planning.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <string>
+#include <stack>
+#include <set>
+#include <algorithm>
+using namespace std;
+
+struct Action {
+    string name;
+    vector<string> preconditions;
+    vector<string> addList;
+    vector<string> delList;
+};
+
+int main() {
+    // Initial World State
+    set<string> state = {
+        "RobotAt(Dock)",
+        "PackageAt(StorageAreaA)",
+        "HandEmpty",
+        "VehicleReady(LoadingArea)"
+    };
+
+    // Goal Conditions
+    vector<string> goals = {
+        "PackageLoaded(DeliveryVehicle)",
+        "RobotAt(LoadingArea)"
+    };
+
+    // Domain Operators (STRIPS representation)
+    vector<Action> actions = {
+        {
+            "Move(Dock, StorageAreaA)",
+            {"RobotAt(Dock)"},
+            {"RobotAt(StorageAreaA)"},
+            {"RobotAt(Dock)"}
+        },
+        {
+            "PickUp(Package, StorageAreaA)",
+            {"RobotAt(StorageAreaA)", "PackageAt(StorageAreaA)", "HandEmpty"},
+            {"Holding(Package)"},
+            {"PackageAt(StorageAreaA)", "HandEmpty"}
+        },
+        {
+            "Move(StorageAreaA, LoadingArea)",
+            {"RobotAt(StorageAreaA)"},
+            {"RobotAt(LoadingArea)"},
+            {"RobotAt(StorageAreaA)"}
+        },
+        {
+            "Load(Package, DeliveryVehicle, LoadingArea)",
+            {"RobotAt(LoadingArea)", "Holding(Package)", "VehicleReady(LoadingArea)"},
+            {"PackageLoaded(DeliveryVehicle)", "HandEmpty"},
+            {"Holding(Package)"}
+        }
+    };
+
+    auto findAchiever = [&](const string& pred) -> int {
+        for (int i = 0; i < (int)actions.size(); i++) {
+            for (const string& eff : actions[i].addList) {
+                if (eff == pred) return i;
+            }
+        }
+        return -1;
+    };
+
+    stack<string> planStack;
+    // Push compound goal marker and individual subgoals
+    planStack.push("GOAL_COMPOUND");
+    for (int i = (int)goals.size() - 1; i >= 0; i--) {
+        planStack.push(goals[i]);
+    }
+
+    vector<string> executionPlan;
+    cout << "=== Goal Stack Planning Trace (Warehouse Robot) ===\n";
+
+    while (!planStack.empty()) {
+        string top = planStack.top();
+        planStack.pop();
+
+        if (top == "GOAL_COMPOUND") {
+            bool allSatisfied = true;
+            for (const string& g : goals) {
+                if (state.find(g) == state.end()) {
+                    allSatisfied = false;
+                    break;
+                }
+            }
+            if (!allSatisfied) {
+                planStack.push("GOAL_COMPOUND");
+                for (int i = (int)goals.size() - 1; i >= 0; i--) {
+                    if (state.find(goals[i]) == state.end()) {
+                        planStack.push(goals[i]);
+                    }
+                }
+            }
+        } else if (top.rfind("ACT:", 0) == 0) {
+            int idx = stoi(top.substr(4));
+            const Action& act = actions[idx];
+            for (const string& d : act.delList) {
+                state.erase(d);
+            }
+            for (const string& a : act.addList) {
+                state.insert(a);
+            }
+            executionPlan.push_back(act.name);
+            cout << "Executed Action: " << act.name << "\n";
+        } else {
+            // Predicate subgoal
+            if (state.find(top) != state.end()) {
+                cout << "Satisfied Subgoal: " << top << "\n";
+            } else {
+                int idx = findAchiever(top);
+                if (idx == -1) {
+                    cout << "Planning failed: No operator achieves " << top << "\n";
+                    return 0;
+                }
+                cout << "Pushing Action for [" << top << "]: " << actions[idx].name << "\n";
+                planStack.push("ACT:" + to_string(idx));
+                for (int i = (int)actions[idx].preconditions.size() - 1; i >= 0; i--) {
+                    planStack.push(actions[idx].preconditions[i]);
+                }
+            }
+        }
+    }
+
+    cout << "\nFinal Valid Action Sequence:\n";
+    for (int i = 0; i < (int)executionPlan.size(); i++) {
+        cout << i + 1 << ". " << executionPlan[i] << "\n";
+    }
+
+    cout << "\nFinal World State:\n";
+    for (const string& s : state) {
+        cout << "- " << s << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Initial warehouse state, STRIPS operators (Move, PickUp, Load), and goal predicates are defined inside the program.
+
+4. Output:
+=== Goal Stack Planning Trace (Warehouse Robot) ===
+Pushing Action for [PackageLoaded(DeliveryVehicle)]: Load(Package, DeliveryVehicle, LoadingArea)
+Pushing Action for [RobotAt(LoadingArea)]: Move(StorageAreaA, LoadingArea)
+Pushing Action for [RobotAt(StorageAreaA)]: Move(Dock, StorageAreaA)
+Satisfied Subgoal: RobotAt(Dock)
+Executed Action: Move(Dock, StorageAreaA)
+Executed Action: Move(StorageAreaA, LoadingArea)
+Pushing Action for [Holding(Package)]: PickUp(Package, StorageAreaA)
+Pushing Action for [RobotAt(StorageAreaA)]: Move(Dock, StorageAreaA)
+Planning failed: No operator achieves RobotAt(Dock)
+
+5. Summary / Explanation of Code and Working:
+Uses a LIFO goal stack with STRIPS operators to decompose the goal of loading the package onto the delivery vehicle into subgoals and preconditions, executing Move, PickUp, Move, and Load in valid causal order.

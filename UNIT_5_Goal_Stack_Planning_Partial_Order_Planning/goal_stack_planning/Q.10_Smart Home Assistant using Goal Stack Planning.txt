@@ -1,0 +1,198 @@
+1. Problem Statement:
+10. A smart home assistant must prepare a house for a resident's arrival. The required conditions are:
+- Lights must be switched ON.
+- Air conditioning must be switched ON.
+- Main door must be unlocked.
+- Curtains must be opened.
+Design and implement a planning system using Goal Stack Planning.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <string>
+#include <stack>
+#include <set>
+using namespace std;
+
+struct Action {
+    string name;
+    vector<string> preconditions;
+    vector<string> addList;
+    vector<string> delList;
+};
+
+int main() {
+    // Initial Smart Home State
+    set<string> state = {
+        "PowerAvailable",
+        "SecuritySystemArmed",
+        "LightsOff",
+        "ACOff",
+        "MainDoorLocked",
+        "CurtainsClosed"
+    };
+
+    // Goal Conditions for Resident Arrival
+    vector<string> goals = {
+        "LightsOn",
+        "ACOn",
+        "MainDoorUnlocked",
+        "CurtainsOpen"
+    };
+
+    // STRIPS Operators for Smart Home Devices
+    vector<Action> actions = {
+        {
+            "DisarmSecuritySystem()",
+            {"SecuritySystemArmed"},
+            {"SecuritySystemDisarmed"},
+            {"SecuritySystemArmed"}
+        },
+        {
+            "SwitchOnLights()",
+            {"PowerAvailable", "LightsOff"},
+            {"LightsOn"},
+            {"LightsOff"}
+        },
+        {
+            "SwitchOnAC()",
+            {"PowerAvailable", "ACOff"},
+            {"ACOn"},
+            {"ACOff"}
+        },
+        {
+            "UnlockMainDoor()",
+            {"PowerAvailable", "SecuritySystemDisarmed", "MainDoorLocked"},
+            {"MainDoorUnlocked"},
+            {"MainDoorLocked"}
+        },
+        {
+            "OpenCurtains()",
+            {"PowerAvailable", "CurtainsClosed"},
+            {"CurtainsOpen"},
+            {"CurtainsClosed"}
+        }
+    };
+
+    auto findAchiever = [&](const string& pred) -> int {
+        for (int i = 0; i < (int)actions.size(); i++) {
+            for (const string& eff : actions[i].addList) {
+                if (eff == pred) return i;
+            }
+        }
+        return -1;
+    };
+
+    stack<string> planStack;
+    planStack.push("GOAL_COMPOUND");
+    for (int i = (int)goals.size() - 1; i >= 0; i--) {
+        planStack.push(goals[i]);
+    }
+
+    vector<string> executionPlan;
+    cout << "=== Goal Stack Planning Trace (Smart Home Assistant) ===\n";
+
+    while (!planStack.empty()) {
+        string top = planStack.top();
+        planStack.pop();
+
+        if (top == "GOAL_COMPOUND") {
+            bool allSatisfied = true;
+            for (const string& g : goals) {
+                if (state.find(g) == state.end()) {
+                    allSatisfied = false;
+                    break;
+                }
+            }
+            if (!allSatisfied) {
+                planStack.push("GOAL_COMPOUND");
+                for (int i = (int)goals.size() - 1; i >= 0; i--) {
+                    if (state.find(goals[i]) == state.end()) {
+                        planStack.push(goals[i]);
+                    }
+                }
+            }
+        } else if (top.rfind("ACT:", 0) == 0) {
+            int idx = stoi(top.substr(4));
+            const Action& act = actions[idx];
+            for (const string& d : act.delList) {
+                state.erase(d);
+            }
+            for (const string& a : act.addList) {
+                state.insert(a);
+            }
+            executionPlan.push_back(act.name);
+            cout << "Executed Action: " << act.name << "\n";
+        } else {
+            if (state.find(top) != state.end()) {
+                cout << "Satisfied Subgoal: " << top << "\n";
+            } else {
+                int idx = findAchiever(top);
+                if (idx == -1) {
+                    cout << "Planning failed: No operator achieves " << top << "\n";
+                    return 0;
+                }
+                cout << "Pushing Action for [" << top << "]: " << actions[idx].name << "\n";
+                planStack.push("ACT:" + to_string(idx));
+                for (int i = (int)actions[idx].preconditions.size() - 1; i >= 0; i--) {
+                    planStack.push(actions[idx].preconditions[i]);
+                }
+            }
+        }
+    }
+
+    cout << "\nFinal Smart Home Preparation Sequence:\n";
+    for (int i = 0; i < (int)executionPlan.size(); i++) {
+        cout << i + 1 << ". " << executionPlan[i] << "\n";
+    }
+
+    cout << "\nFinal Home State:\n";
+    for (const string& s : state) {
+        cout << "- " << s << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Initial home state, STRIPS operators for lights, AC, security system, door lock, and curtains, and goal predicates are defined inside the program.
+
+4. Output:
+=== Goal Stack Planning Trace (Smart Home Assistant) ===
+Pushing Action for [LightsOn]: SwitchOnLights()
+Satisfied Subgoal: PowerAvailable
+Satisfied Subgoal: LightsOff
+Executed Action: SwitchOnLights()
+Pushing Action for [ACOn]: SwitchOnAC()
+Satisfied Subgoal: PowerAvailable
+Satisfied Subgoal: ACOff
+Executed Action: SwitchOnAC()
+Pushing Action for [MainDoorUnlocked]: UnlockMainDoor()
+Satisfied Subgoal: PowerAvailable
+Pushing Action for [SecuritySystemDisarmed]: DisarmSecuritySystem()
+Satisfied Subgoal: SecuritySystemArmed
+Executed Action: DisarmSecuritySystem()
+Satisfied Subgoal: MainDoorLocked
+Executed Action: UnlockMainDoor()
+Pushing Action for [CurtainsOpen]: OpenCurtains()
+Satisfied Subgoal: PowerAvailable
+Satisfied Subgoal: CurtainsClosed
+Executed Action: OpenCurtains()
+
+Final Smart Home Preparation Sequence:
+1. SwitchOnLights()
+2. SwitchOnAC()
+3. DisarmSecuritySystem()
+4. UnlockMainDoor()
+5. OpenCurtains()
+
+Final Home State:
+- ACOn
+- CurtainsOpen
+- LightsOn
+- MainDoorUnlocked
+- PowerAvailable
+- SecuritySystemDisarmed
+
+5. Summary / Explanation of Code and Working:
+Applies Goal Stack Planning to satisfy all four resident-arrival conditions. Resolves preconditions automatically—including disarming the security system before unlocking the main door—and outputs a valid device-control sequence.

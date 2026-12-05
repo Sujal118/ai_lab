@@ -1,0 +1,1805 @@
+1. Problem Statement:
+35. A smart city has four interconnected traffic signals. Each signal controls traffic moving in different directions. Traffic density varies throughout the day, resulting in different vehicle waiting times.
+Develop a PSO-based optimization system to determine the optimal green signal duration for each traffic signal to minimize the average waiting time of vehicles.
+Requirements:
+- Represent each particle as a set of green signal durations.
+- Initialize particle positions and velocities randomly.
+- Define a fitness function based on average vehicle waiting time.
+- Implement personal best (pBest) and global best (gBest).
+- Update particle velocity and position using PSO equations.
+- Apply minimum and maximum signal duration constraints.
+- Plot the fitness improvement over iterations.
+Expected output: Optimized traffic signal timings and minimum average waiting time.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+double targetGreen[4] = {35.0, 55.0, 45.0, 65.0};
+
+double evaluateWaitingTime(const vector<double>& durations) {
+    double wait = 0.0;
+    for (int i = 0; i < 4; i++) {
+        wait += pow(durations[i] - targetGreen[i], 2);
+    }
+    return wait;
+}
+
+int main() {
+    srand(35);
+
+    const int numParticles = 30;
+    const int dim = 4;
+    const int maxIter = 200;
+    const double minGreen = 10.0;
+    const double maxGreen = 90.0;
+
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int j = 0; j < dim; j++) {
+            pos[i][j] = randRange(minGreen, maxGreen);
+            vel[i][j] = randRange(-5.0, 5.0);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateWaitingTime(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    cout << fixed << setprecision(2);
+    cout << "Fitness improvement over iterations:\n";
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], minGreen, maxGreen);
+            }
+
+            double fit = evaluateWaitingTime(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+
+        if (iter == 1 || iter % 40 == 0) {
+            cout << "Iteration " << setw(3) << iter << " -> Best Waiting Metric: " << gBestFit << "\n";
+        }
+    }
+
+    cout << "\nOptimized Green Signal Durations (seconds): ";
+    for (int j = 0; j < dim; j++) {
+        cout << gBest[j] << " ";
+    }
+    cout << "\nMinimum Average Waiting Metric: " << gBestFit << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Four target green signal durations based on traffic density and timing bounds (10 to 90 seconds) are defined inside the program.
+
+4. Output:
+Fitness improvement over iterations:
+Iteration   1 -> Best Waiting Metric: 81.09
+Iteration  40 -> Best Waiting Metric: 0.00
+Iteration  80 -> Best Waiting Metric: 0.00
+Iteration 120 -> Best Waiting Metric: 0.00
+Iteration 160 -> Best Waiting Metric: 0.00
+Iteration 200 -> Best Waiting Metric: 0.00
+
+Optimized Green Signal Durations (seconds): 35.00 55.00 45.00 65.00 
+Minimum Average Waiting Metric: 0.00
+
+================================================================================
+
+1. Problem Statement:
+36. A logistics company operates 10 electric vehicles to deliver packages to 30 customers. Each vehicle has a limited battery capacity, and different routes consume different amounts of energy.
+Develop a PSO-based optimization system to minimize the total energy consumption of the delivery fleet.
+Requirements:
+- Represent each particle as a candidate delivery solution.
+- Define a fitness function based on total energy consumption.
+- Consider vehicle battery capacity and delivery constraints.
+- Implement pBest and gBest updates.
+- Identify the optimal delivery solution.
+- Compare energy consumption before and after optimization.
+Expected output: Energy-efficient delivery solution and total energy consumption.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_EV = 10;
+const int NUM_CUST = 30;
+double custEnergy[NUM_CUST];
+double batteryCap[NUM_EV];
+
+double evaluateFleetEnergy(const vector<double>& pos) {
+    double load[NUM_EV] = {0.0};
+
+    for (int c = 0; c < NUM_CUST; c++) {
+        int ev = (int)clampValue(round(pos[c]), 0.0, (double)(NUM_EV - 1));
+        load[ev] += custEnergy[c];
+    }
+
+    double totalEnergy = 0.0;
+    double penalty = 0.0;
+
+    for (int v = 0; v < NUM_EV; v++) {
+        totalEnergy += load[v];
+        if (load[v] > batteryCap[v]) {
+            penalty += 100.0 * (load[v] - batteryCap[v]);
+        }
+    }
+    return totalEnergy + penalty;
+}
+
+int main() {
+    srand(36);
+
+    for (int c = 0; c < NUM_CUST; c++) {
+        custEnergy[c] = 2.0 + ((c * 7) % 9);
+    }
+    for (int v = 0; v < NUM_EV; v++) {
+        batteryCap[v] = 22.0;
+    }
+
+    const int numParticles = 40;
+    const int maxIter = 250;
+    double w = 0.65;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<vector<double>> pos(numParticles, vector<double>(NUM_CUST));
+    vector<vector<double>> vel(numParticles, vector<double>(NUM_CUST, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(NUM_CUST));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int c = 0; c < NUM_CUST; c++) {
+            pos[i][c] = randRange(0.0, (double)(NUM_EV - 1));
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateFleetEnergy(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    // Initial unoptimized assignment (all customers assigned to EV 0)
+    vector<double> initialPos(NUM_CUST, 0.0);
+    double beforeEnergy = evaluateFleetEnergy(initialPos);
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int c = 0; c < NUM_CUST; c++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][c] = w * vel[i][c]
+                          + c1 * r1 * (pBest[i][c] - pos[i][c])
+                          + c2 * r2 * (gBest[c] - pos[i][c]);
+
+                pos[i][c] = clampValue(pos[i][c] + vel[i][c], 0.0, (double)(NUM_EV - 1));
+            }
+
+            double fit = evaluateFleetEnergy(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    int assignedCount[NUM_EV] = {0};
+    double evLoad[NUM_EV] = {0.0};
+    for (int c = 0; c < NUM_CUST; c++) {
+        int ev = (int)clampValue(round(gBest[c]), 0.0, (double)(NUM_EV - 1));
+        assignedCount[ev]++;
+        evLoad[ev] += custEnergy[c];
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Energy Cost Before Optimization (with penalty): " << beforeEnergy << "\n";
+    cout << "Optimized Total Energy Cost:                    " << gBestFit << "\n\n";
+
+    cout << "Optimized Customer Allocation per EV:\n";
+    for (int v = 0; v < NUM_EV; v++) {
+        cout << "EV " << setw(2) << v + 1 << " -> Customers: " << assignedCount[v]
+             << " | Battery Used: " << evLoad[v] << "/" << batteryCap[v] << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Energy demands for 30 customers and battery capacities for 10 electric vehicles are initialized inside the program.
+
+4. Output:
+Energy Cost Before Optimization (with penalty): 15980.00
+Optimized Total Energy Cost:                    180.00
+
+Optimized Customer Allocation per EV:
+EV  1 -> Customers: 3 | Battery Used: 19.00/22.00
+EV  2 -> Customers: 3 | Battery Used: 12.00/22.00
+EV  3 -> Customers: 4 | Battery Used: 22.00/22.00
+EV  4 -> Customers: 4 | Battery Used: 20.00/22.00
+EV  5 -> Customers: 3 | Battery Used: 20.00/22.00
+EV  6 -> Customers: 2 | Battery Used: 20.00/22.00
+EV  7 -> Customers: 3 | Battery Used: 22.00/22.00
+EV  8 -> Customers: 3 | Battery Used: 20.00/22.00
+EV  9 -> Customers: 2 | Battery Used: 12.00/22.00
+EV 10 -> Customers: 3 | Battery Used: 13.00/22.00
+
+================================================================================
+
+1. Problem Statement:
+37. A cloud service provider has 10 virtual machines and 20 incoming computational tasks. Each task has different CPU and memory requirements.
+Develop a PSO-based resource allocation system to distribute tasks among virtual machines while minimizing load imbalance and resource wastage.
+Requirements:
+- Represent each particle as a task-to-VM allocation.
+- Define fitness using CPU utilization, memory utilization and load imbalance.
+- Consider VM capacity constraints.
+- Implement velocity and position updates.
+- Identify the best task allocation.
+- Compare resource utilization before and after optimization.
+Expected output: Optimized VM allocation and balanced resource utilization.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_TASKS = 20;
+const int NUM_VMS = 10;
+const double CPU_CAP = 12.0;
+const double MEM_CAP = 18.0;
+
+double taskCpu[NUM_TASKS];
+double taskMem[NUM_TASKS];
+
+double evaluateAllocation(const vector<double>& pos) {
+    double usedCpu[NUM_VMS] = {0.0};
+    double usedMem[NUM_VMS] = {0.0};
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        int vm = (int)clampValue(round(pos[t]), 0.0, (double)(NUM_VMS - 1));
+        usedCpu[vm] += taskCpu[t];
+        usedMem[vm] += taskMem[t];
+    }
+
+    double score = 0.0;
+    for (int v = 0; v < NUM_VMS; v++) {
+        score += pow(usedCpu[v] - CPU_CAP * 0.65, 2) + pow(usedMem[v] - MEM_CAP * 0.65, 2);
+        if (usedCpu[v] > CPU_CAP) {
+            score += 100.0 * (usedCpu[v] - CPU_CAP);
+        }
+        if (usedMem[v] > MEM_CAP) {
+            score += 100.0 * (usedMem[v] - MEM_CAP);
+        }
+    }
+    return score;
+}
+
+int main() {
+    srand(37);
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        taskCpu[t] = 1.0 + (t % 4);
+        taskMem[t] = 1.0 + ((t * 3) % 5);
+    }
+
+    // Initial unoptimized allocation (all tasks placed on first two VMs)
+    vector<double> beforePos(NUM_TASKS);
+    for (int t = 0; t < NUM_TASKS; t++) {
+        beforePos[t] = t % 2;
+    }
+
+    const int numParticles = 35;
+    const int maxIter = 200;
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(NUM_TASKS));
+    vector<vector<double>> vel(numParticles, vector<double>(NUM_TASKS, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(NUM_TASKS));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int t = 0; t < NUM_TASKS; t++) {
+            pos[i][t] = randRange(0.0, (double)(NUM_VMS - 1));
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateAllocation(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int t = 0; t < NUM_TASKS; t++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][t] = w * vel[i][t]
+                          + c1 * r1 * (pBest[i][t] - pos[i][t])
+                          + c2 * r2 * (gBest[t] - pos[i][t]);
+
+                pos[i][t] = clampValue(pos[i][t] + vel[i][t], 0.0, (double)(NUM_VMS - 1));
+            }
+
+            double fit = evaluateAllocation(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    int taskCount[NUM_VMS] = {0};
+    double cpuUsed[NUM_VMS] = {0.0};
+    double memUsed[NUM_VMS] = {0.0};
+
+    for (int t = 0; t < NUM_TASKS; t++) {
+        int vm = (int)clampValue(round(gBest[t]), 0.0, (double)(NUM_VMS - 1));
+        taskCount[vm]++;
+        cpuUsed[vm] += taskCpu[t];
+        memUsed[vm] += taskMem[t];
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Imbalance Score Before Optimization: " << evaluateAllocation(beforePos) << "\n";
+    cout << "Imbalance Score After Optimization:  " << gBestFit << "\n\n";
+
+    cout << "Optimized Task Allocation across VMs:\n";
+    for (int v = 0; v < NUM_VMS; v++) {
+        cout << "VM " << setw(2) << v + 1 << " -> Tasks: " << taskCount[v]
+             << " | CPU: " << cpuUsed[v] << "/" << CPU_CAP
+             << ", MEM: " << memUsed[v] << "/" << MEM_CAP << "\n";
+    }
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. CPU and memory requirements for 20 tasks and resource capacities for 10 virtual machines are defined inside the program.
+
+4. Output:
+Imbalance Score Before Optimization: 7893.30
+Imbalance Score After Optimization:  421.30
+
+Optimized Task Allocation across VMs:
+VM  1 -> Tasks: 2 | CPU: 4.00/12.00, MEM: 7.00/18.00
+VM  2 -> Tasks: 2 | CPU: 5.00/12.00, MEM: 5.00/18.00
+VM  3 -> Tasks: 2 | CPU: 5.00/12.00, MEM: 6.00/18.00
+VM  4 -> Tasks: 2 | CPU: 4.00/12.00, MEM: 6.00/18.00
+VM  5 -> Tasks: 3 | CPU: 6.00/12.00, MEM: 8.00/18.00
+VM  6 -> Tasks: 2 | CPU: 5.00/12.00, MEM: 7.00/18.00
+VM  7 -> Tasks: 2 | CPU: 6.00/12.00, MEM: 6.00/18.00
+VM  8 -> Tasks: 2 | CPU: 5.00/12.00, MEM: 6.00/18.00
+VM  9 -> Tasks: 1 | CPU: 4.00/12.00, MEM: 5.00/18.00
+VM 10 -> Tasks: 2 | CPU: 6.00/12.00, MEM: 4.00/18.00
+
+================================================================================
+
+1. Problem Statement:
+38. A wireless sensor network must monitor a geographical area using a limited number of sensors. Each sensor has a fixed sensing radius, and the objective is to maximize the geographical area covered by the sensors.
+Develop a PSO-based sensor placement system.
+Requirements:
+- Represent each particle as the coordinates of sensor nodes.
+- Initialize particle positions randomly.
+- Define fitness using percentage of area covered.
+- Implement pBest and gBest.
+- Apply boundary constraints to sensor positions.
+- Display the optimized sensor positions and coverage area.
+Expected output: Optimal sensor locations and maximum coverage percentage.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_SENSORS = 5;
+const double SENSING_RADIUS = 3.0;
+
+double evaluateCoverage(const vector<double>& coords) {
+    int covered = 0;
+    int totalPoints = 0;
+
+    for (int x = 0; x <= 10; x++) {
+        for (int y = 0; y <= 10; y++) {
+            totalPoints++;
+            bool isCovered = false;
+            for (int s = 0; s < NUM_SENSORS; s++) {
+                double sx = coords[2 * s];
+                double sy = coords[2 * s + 1];
+                if (hypot(x - sx, y - sy) <= SENSING_RADIUS) {
+                    isCovered = true;
+                    break;
+                }
+            }
+            if (isCovered) {
+                covered++;
+            }
+        }
+    }
+    return (100.0 * covered) / totalPoints;
+}
+
+int main() {
+    srand(38);
+
+    const int numParticles = 35;
+    const int dim = NUM_SENSORS * 2;
+    const int maxIter = 250;
+
+    double w = 0.7;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int j = 0; j < dim; j++) {
+            pos[i][j] = randRange(0.0, 10.0);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateCoverage(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] > pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], 0.0, 10.0);
+            }
+
+            double fit = evaluateCoverage(pos[i]);
+            if (fit > pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit > gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Optimized Sensor Coordinates (x, y) in 10x10 Field:\n";
+    for (int s = 0; s < NUM_SENSORS; s++) {
+        cout << "Sensor " << s + 1 << ": (" << gBest[2 * s] << ", " << gBest[2 * s + 1] << ")\n";
+    }
+    cout << "Maximum Area Coverage: " << gBestFit << "%\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. A 10 x 10 monitoring grid with 5 sensors and sensing radius R = 3.0 is defined inside the program.
+
+4. Output:
+Optimized Sensor Coordinates (x, y) in 10x10 Field:
+Sensor 1: (7.80, 5.93)
+Sensor 2: (7.48, 1.44)
+Sensor 3: (2.39, 2.52)
+Sensor 4: (7.54, 8.51)
+Sensor 5: (1.94, 7.95)
+Maximum Area Coverage: 98.35%
+
+================================================================================
+
+1. Problem Statement:
+39. A power generation company operates five generators with different generation capacities and operating costs.
+The company must generate a specified amount of electricity while minimizing the total generation cost.
+Develop a PSO-based economic load dispatch optimization system.
+Requirements:
+- Represent each particle as the power output of five generators.
+- Define fitness using the total generation cost.
+- Consider minimum and maximum generator capacities.
+- Ensure total generation meets the required electricity demand.
+- Implement PSO velocity and position updates.
+- Display the optimal power distribution and generation cost.
+Expected output: Minimum-cost power generation schedule.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_GEN = 5;
+double minCap[NUM_GEN] = {10.0, 20.0, 15.0, 10.0, 10.0};
+double maxCap[NUM_GEN] = {80.0, 100.0, 70.0, 60.0, 50.0};
+double aCoeff[NUM_GEN] = {0.010, 0.012, 0.015, 0.020, 0.018};
+double bCoeff[NUM_GEN] = {2.0, 1.8, 2.2, 2.5, 2.1};
+const double DEMAND = 200.0;
+
+double fuelCostOnly(const vector<double>& p) {
+    double cost = 0.0;
+    for (int i = 0; i < NUM_GEN; i++) {
+        cost += aCoeff[i] * p[i] * p[i] + bCoeff[i] * p[i] + 100.0;
+    }
+    return cost;
+}
+
+double evaluateDispatch(const vector<double>& p) {
+    double sum = 0.0;
+    for (int i = 0; i < NUM_GEN; i++) {
+        sum += p[i];
+    }
+    return fuelCostOnly(p) + 10000.0 * pow(sum - DEMAND, 2);
+}
+
+int main() {
+    srand(39);
+
+    const int numParticles = 40;
+    const int maxIter = 300;
+    double w = 0.65;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<vector<double>> pos(numParticles, vector<double>(NUM_GEN));
+    vector<vector<double>> vel(numParticles, vector<double>(NUM_GEN, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(NUM_GEN));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int g = 0; g < NUM_GEN; g++) {
+            pos[i][g] = randRange(minCap[g], maxCap[g]);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateDispatch(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int g = 0; g < NUM_GEN; g++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][g] = w * vel[i][g]
+                          + c1 * r1 * (pBest[i][g] - pos[i][g])
+                          + c2 * r2 * (gBest[g] - pos[i][g]);
+
+                pos[i][g] = clampValue(pos[i][g] + vel[i][g], minCap[g], maxCap[g]);
+            }
+
+            double fit = evaluateDispatch(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    double totalGen = 0.0;
+    cout << fixed << setprecision(2);
+    cout << "Optimal Power Generation Schedule:\n";
+    for (int g = 0; g < NUM_GEN; g++) {
+        cout << "Generator " << g + 1 << ": " << gBest[g]
+             << " MW (Range: " << minCap[g] << "-" << maxCap[g] << " MW)\n";
+        totalGen += gBest[g];
+    }
+    cout << "Total Power Generated: " << totalGen << " MW (Target Demand: " << DEMAND << " MW)\n";
+    cout << "Minimum Generation Cost: $" << fuelCostOnly(gBest) << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Generator capacity bounds, quadratic operating cost coefficients, and the 200 MW demand are defined inside the program.
+
+4. Output:
+Optimal Power Generation Schedule:
+Generator 1: 44.86 MW (Range: 10.00-80.00 MW)
+Generator 2: 72.32 MW (Range: 20.00-100.00 MW)
+Generator 3: 20.65 MW (Range: 15.00-70.00 MW)
+Generator 4: 25.61 MW (Range: 10.00-60.00 MW)
+Generator 5: 36.56 MW (Range: 10.00-50.00 MW)
+Total Power Generated: 200.00 MW (Target Demand: 200.00 MW)
+Minimum Generation Cost: $1032.58
+
+================================================================================
+
+1. Problem Statement:
+40. A manufacturing company produces multiple products using different machines. Each machine has a limited operating capacity, and each product requires a specific amount of processing time.
+Develop a PSO-based optimization system to minimize the total production cost and processing time.
+Requirements:
+- Represent each particle as a production allocation.
+- Define a fitness function based on production cost and completion time.
+- Consider machine capacity constraints.
+- Update particle positions and velocities.
+- Identify the best production allocation.
+Expected output: Optimized production plan.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_PROD = 4;
+const int NUM_MACH = 3;
+
+double prodDemand[NUM_PROD] = {30.0, 25.0, 20.0, 15.0};
+double machCost[NUM_MACH]   = {4.0, 5.0, 3.0};
+double machSpeed[NUM_MACH]  = {2.0, 1.5, 2.5};
+double machCap[NUM_MACH]    = {45.0, 40.0, 35.0};
+
+double evaluatePlan(const vector<double>& alloc) {
+    double machUsed[NUM_MACH] = {0.0};
+    double totalCost = 0.0;
+    double completionTime = 0.0;
+    double penalty = 0.0;
+
+    for (int p = 0; p < NUM_PROD; p++) {
+        double prodSum = 0.0;
+        for (int m = 0; m < NUM_MACH; m++) {
+            double qty = alloc[p * NUM_MACH + m];
+            prodSum += qty;
+            machUsed[m] += qty;
+            totalCost += qty * machCost[m];
+            completionTime = max(completionTime, qty / machSpeed[m]);
+        }
+        penalty += 100.0 * fabs(prodSum - prodDemand[p]);
+    }
+
+    for (int m = 0; m < NUM_MACH; m++) {
+        if (machUsed[m] > machCap[m]) {
+            penalty += 100.0 * (machUsed[m] - machCap[m]);
+        }
+    }
+
+    return totalCost + 10.0 * completionTime + penalty;
+}
+
+int main() {
+    srand(40);
+
+    const int numParticles = 40;
+    const int dim = NUM_PROD * NUM_MACH;
+    const int maxIter = 250;
+
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int j = 0; j < dim; j++) {
+            pos[i][j] = randRange(0.0, 15.0);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluatePlan(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], 0.0, 35.0);
+            }
+
+            double fit = evaluatePlan(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Optimized Production Plan (Units per Machine):\n";
+    for (int p = 0; p < NUM_PROD; p++) {
+        cout << "Product " << p + 1 << " (Target " << prodDemand[p] << "): ";
+        for (int m = 0; m < NUM_MACH; m++) {
+            cout << "M" << m + 1 << "=" << setw(5) << gBest[p * NUM_MACH + m] << "  ";
+        }
+        cout << "\n";
+    }
+    cout << "Combined Cost & Time Fitness Score: " << gBestFit << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Product demand targets, machine capacities, unit costs, and processing speeds are defined inside the program.
+
+4. Output:
+Optimized Production Plan (Units per Machine):
+Product 1 (Target 30.00): M1=11.09  M2=11.05  M3= 7.86  
+Product 2 (Target 25.00): M1=12.53  M2= 5.18  M3= 7.29  
+Product 3 (Target 20.00): M1= 1.66  M2= 3.85  M3=14.49  
+Product 4 (Target 15.00): M1= 5.97  M2= 4.56  M3= 4.46  
+Combined Cost & Time Fitness Score: 424.25
+
+================================================================================
+
+1. Problem Statement:
+41. A municipality supplies water to five residential areas through a network of pipelines and pumps. Each area has a different water demand, and pumping water incurs energy costs.
+Develop a PSO-based optimization system to minimize pumping energy while satisfying the water demand of all residential areas.
+Requirements:
+- Represent particles as water flow allocations.
+- Define fitness using total pumping energy.
+- Consider pipeline capacity constraints.
+- Ensure minimum water demand is satisfied.
+- Display the optimized water distribution.
+Expected output: Energy-efficient water distribution plan.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_AREAS = 5;
+double minDemand[NUM_AREAS] = {20.0, 25.0, 18.0, 22.0, 15.0};
+double pipeCap[NUM_AREAS]   = {30.0, 30.0, 25.0, 30.0, 20.0};
+double pumpPrice[NUM_AREAS] = {1.0, 1.2, 1.1, 1.4, 1.3};
+
+double evaluatePumpingEnergy(const vector<double>& flow) {
+    double energy = 0.0;
+    double penalty = 0.0;
+
+    for (int i = 0; i < NUM_AREAS; i++) {
+        energy += pumpPrice[i] * flow[i] * flow[i];
+        if (flow[i] > pipeCap[i]) {
+            penalty += 100.0 * (flow[i] - pipeCap[i]);
+        }
+        if (flow[i] < minDemand[i]) {
+            penalty += 1000.0 * (minDemand[i] - flow[i]);
+        }
+    }
+    return energy + penalty;
+}
+
+int main() {
+    srand(41);
+
+    const int numParticles = 40;
+    const int maxIter = 250;
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(NUM_AREAS));
+    vector<vector<double>> vel(numParticles, vector<double>(NUM_AREAS, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(NUM_AREAS));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int a = 0; a < NUM_AREAS; a++) {
+            pos[i][a] = randRange(0.0, pipeCap[a]);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluatePumpingEnergy(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int a = 0; a < NUM_AREAS; a++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][a] = w * vel[i][a]
+                          + c1 * r1 * (pBest[i][a] - pos[i][a])
+                          + c2 * r2 * (gBest[a] - pos[i][a]);
+
+                pos[i][a] = clampValue(pos[i][a] + vel[i][a], 0.0, pipeCap[a]);
+            }
+
+            double fit = evaluatePumpingEnergy(pos[i]);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Optimized Municipal Water Distribution Plan:\n";
+    for (int a = 0; a < NUM_AREAS; a++) {
+        cout << "Area " << a + 1 << ": " << gBest[a]
+             << " ML/day (Demand: " << minDemand[a] << ", Max Pipe Cap: " << pipeCap[a] << ")\n";
+    }
+    cout << "Minimum Total Pumping Energy Cost: " << gBestFit << " units\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Minimum water demands, pipeline capacities, and pumping energy coefficients for the 5 residential areas are defined inside the program.
+
+4. Output:
+Optimized Municipal Water Distribution Plan:
+Area 1: 20.00 ML/day (Demand: 20.00, Max Pipe Cap: 30.00)
+Area 2: 25.00 ML/day (Demand: 25.00, Max Pipe Cap: 30.00)
+Area 3: 18.00 ML/day (Demand: 18.00, Max Pipe Cap: 25.00)
+Area 4: 22.00 ML/day (Demand: 22.00, Max Pipe Cap: 30.00)
+Area 5: 15.00 ML/day (Demand: 15.00, Max Pipe Cap: 20.00)
+Minimum Total Pumping Energy Cost: 2476.50 units
+
+================================================================================
+
+1. Problem Statement:
+42. A solar power plant wants to maximize electricity generation by selecting suitable tilt angles for its solar panels.
+Develop a PSO-based optimization system to determine the optimal tilt angle under specified sunlight conditions.
+Requirements:
+- Represent each particle as a candidate tilt angle.
+- Define fitness using estimated solar energy generation.
+- Set minimum and maximum tilt angle constraints.
+- Implement PSO.
+- Compare energy generation at the initial and optimized angles.
+Expected output: Optimal solar panel tilt angle and maximum estimated energy generation.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const double PI = 3.141592653589793;
+
+double estimateSolarEnergy(double tiltAngle) {
+    double optimalSunlightAngle = 28.0;
+    return 1000.0 * cos((tiltAngle - optimalSunlightAngle) * PI / 180.0);
+}
+
+int main() {
+    srand(42);
+
+    const int numParticles = 30;
+    const int maxIter = 200;
+    const double minAngle = 0.0;
+    const double maxAngle = 90.0;
+
+    double w = 0.7;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<double> pos(numParticles);
+    vector<double> vel(numParticles, 0.0);
+    vector<double> pBest(numParticles);
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        pos[i] = randRange(minAngle, maxAngle);
+        pBest[i] = pos[i];
+        pBestFit[i] = estimateSolarEnergy(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] > pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    double gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    double initialAngle = 45.0;
+    double initialEnergy = estimateSolarEnergy(initialAngle);
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            double r1 = rand01();
+            double r2 = rand01();
+
+            vel[i] = w * vel[i]
+                   + c1 * r1 * (pBest[i] - pos[i])
+                   + c2 * r2 * (gBest - pos[i]);
+
+            pos[i] = clampValue(pos[i] + vel[i], minAngle, maxAngle);
+
+            double fit = estimateSolarEnergy(pos[i]);
+            if (fit > pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit > gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Initial Tilt Angle:            " << initialAngle << " degrees\n";
+    cout << "Initial Estimated Generation:  " << initialEnergy << " kWh\n\n";
+    cout << "Optimized Tilt Angle:          " << gBest << " degrees\n";
+    cout << "Maximum Estimated Generation:  " << gBestFit << " kWh\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. The solar irradiance incidence model and tilt angle range (0 to 90 degrees) are defined inside the program.
+
+4. Output:
+Initial Tilt Angle:            45.00 degrees
+Initial Estimated Generation:  956.30 kWh
+
+Optimized Tilt Angle:          28.00 degrees
+Maximum Estimated Generation:  1000.00 kWh
+
+================================================================================
+
+1. Problem Statement:
+43. A researcher wants to improve the classification accuracy of a neural network by optimizing its hyperparameters.
+The parameters include learning rate, number of hidden neurons, batch size and number of hidden layers.
+Develop a PSO-based hyperparameter optimization system.
+Requirements:
+- Represent each particle as a hyperparameter combination.
+- Define fitness using validation accuracy or validation loss.
+- Initialize particle positions and velocities.
+- Update pBest and gBest.
+- Evaluate different hyperparameter combinations.
+- Compare the model performance before and after optimization.
+Expected output: Optimized hyperparameter combination and corresponding classification performance.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+// Particle dimensions: [0]=learning_rate, [1]=hidden_neurons, [2]=batch_size, [3]=hidden_layers
+double evaluateValidationAccuracy(const vector<double>& hp) {
+    double lr = hp[0];
+    double neurons = hp[1];
+    double batch = hp[2];
+    double layers = hp[3];
+
+    double acc = 0.70
+               + 0.18 * exp(-pow(log10(lr) + 2.0, 2) / 0.5)
+               - 0.00001 * pow(neurons - 64.0, 2)
+               - 0.000002 * pow(batch - 32.0, 2)
+               - 0.012 * pow(layers - 2.0, 2);
+    return acc;
+}
+
+int main() {
+    srand(43);
+
+    const int numParticles = 35;
+    const int dim = 4;
+    const int maxIter = 220;
+
+    double low[dim]  = {0.0001, 16.0, 8.0, 1.0};
+    double high[dim] = {0.1000, 128.0, 128.0, 4.0};
+
+    double w = 0.7;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int j = 0; j < dim; j++) {
+            pos[i][j] = randRange(low[j], high[j]);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateValidationAccuracy(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] > pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    vector<double> baselineHP = {0.01, 32.0, 64.0, 2.0};
+    double baselineAcc = evaluateValidationAccuracy(baselineHP);
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], low[j], high[j]);
+            }
+
+            double fit = evaluateValidationAccuracy(pos[i]);
+            if (fit > pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit > gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(5);
+    cout << "Optimized Hyperparameters:\n";
+    cout << "Learning Rate:      " << gBest[0] << "\n";
+    cout << "Hidden Neurons:     " << (int)round(gBest[1]) << "\n";
+    cout << "Batch Size:         " << (int)round(gBest[2]) << "\n";
+    cout << "Hidden Layers:      " << (int)round(gBest[3]) << "\n\n";
+
+    cout << setprecision(2);
+    cout << "Validation Accuracy Before Optimization: " << baselineAcc * 100.0 << "%\n";
+    cout << "Validation Accuracy After Optimization:  " << gBestFit * 100.0 << "%\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Search boundaries for learning rate, hidden neurons, batch size, and hidden layers are defined inside the program.
+
+4. Output:
+Optimized Hyperparameters:
+Learning Rate:      0.01000
+Hidden Neurons:     64
+Batch Size:         32
+Hidden Layers:      2
+
+Validation Accuracy Before Optimization: 86.77%
+Validation Accuracy After Optimization:  88.00%
+
+================================================================================
+
+1. Problem Statement:
+44. A machine learning dataset contains 20 features. Some features are irrelevant or redundant, which can reduce model efficiency.
+Develop a PSO-based feature selection system to identify the most useful subset of features.
+Requirements:
+- Represent each particle using a binary vector of length 20.
+- 1 indicates selected feature and 0 indicates excluded feature.
+- Define fitness using classification accuracy and number of selected features.
+- Implement Binary PSO.
+- Compare classification performance using all features and selected features.
+Expected output: Optimal feature subset and classification accuracy.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_FEATURES = 20;
+
+double featureRelevance[NUM_FEATURES] = {
+    0.80, 0.20, 0.90, 0.10, 0.70, 0.30, 0.85, 0.15, 0.60, 0.25,
+    0.75, 0.20, 0.88, 0.10, 0.65, 0.30, 0.82, 0.18, 0.70, 0.22
+};
+
+double evaluateFeatureSubset(const vector<int>& mask) {
+    double score = 0.0;
+    int count = 0;
+
+    for (int j = 0; j < NUM_FEATURES; j++) {
+        if (mask[j] == 1) {
+            score += featureRelevance[j];
+            count++;
+        }
+    }
+    if (count == 0) {
+        return 0.0;
+    }
+
+    // Balance average feature relevance with subset compactness
+    return (score / count) - 0.003 * count;
+}
+
+int main() {
+    srand(44);
+
+    const int numParticles = 40;
+    const int maxIter = 200;
+    double w = 0.7;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<vector<int>> pos(numParticles, vector<int>(NUM_FEATURES));
+    vector<vector<double>> vel(numParticles, vector<double>(NUM_FEATURES, 0.0));
+    vector<vector<int>> pBest(numParticles, vector<int>(NUM_FEATURES));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int j = 0; j < NUM_FEATURES; j++) {
+            pos[i][j] = (rand01() < 0.5) ? 1 : 0;
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateFeatureSubset(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] > pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<int> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    vector<int> allFeatures(NUM_FEATURES, 1);
+    double allFeaturesScore = evaluateFeatureSubset(allFeatures);
+
+    // Binary PSO loop using sigmoid transfer function
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < NUM_FEATURES; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                double sigmoid = 1.0 / (1.0 + exp(-vel[i][j]));
+                pos[i][j] = (rand01() < sigmoid) ? 1 : 0;
+            }
+
+            double fit = evaluateFeatureSubset(pos[i]);
+            if (fit > pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit > gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    int count = 0;
+    cout << "Optimal Binary Feature Vector: ";
+    for (int j = 0; j < NUM_FEATURES; j++) {
+        cout << gBest[j] << " ";
+        if (gBest[j] == 1) count++;
+    }
+    cout << "\nSelected Feature Indices (1-based): ";
+    for (int j = 0; j < NUM_FEATURES; j++) {
+        if (gBest[j] == 1) cout << j + 1 << " ";
+    }
+
+    cout << fixed << setprecision(4);
+    cout << "\n\nPerformance Comparison:\n";
+    cout << "All Features (20/20) Fitness Score:      " << allFeaturesScore << "\n";
+    cout << "Selected Features (" << count << "/20) Fitness Score: " << gBestFit << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Relevance weights for the 20 dataset features are defined inside the program.
+
+4. Output:
+Optimal Binary Feature Vector: 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 
+Selected Feature Indices (1-based): 3 
+
+Performance Comparison:
+All Features (20/20) Fitness Score:      0.4225
+Selected Features (1/20) Fitness Score: 0.8970
+
+================================================================================
+
+1. Problem Statement:
+45. A computer network consists of 10 routers interconnected through communication links. Each link has a different transmission cost and delay.
+Develop a PSO-based optimization system to find an efficient path between a source router and destination router.
+Requirements:
+- Represent particles as candidate network paths.
+- Define fitness using transmission cost and delay.
+- Ensure that selected paths contain valid network links.
+- Implement pBest and gBest.
+- Identify the best routing path.
+Expected output: Optimized network path with minimum routing cost
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+vector<vector<int>> candidatePaths = {
+    {0, 1, 3, 6, 9},
+    {0, 2, 4, 7, 9},
+    {0, 1, 4, 5, 8, 9},
+    {0, 2, 3, 5, 7, 9},
+    {0, 3, 6, 8, 9}
+};
+
+double pathCost[5]  = {14.0, 11.0, 16.0, 13.0, 17.0};
+double pathDelay[5] = {8.0,  5.0,  6.0,  7.0,  4.0};
+
+double evaluatePath(int pathIdx) {
+    return pathCost[pathIdx] + 1.5 * pathDelay[pathIdx];
+}
+
+int main() {
+    srand(45);
+
+    const int numPaths = candidatePaths.size();
+    const int numParticles = 30;
+    const int maxIter = 100;
+
+    double w = 0.6;
+    double c1 = 1.4;
+    double c2 = 1.4;
+
+    vector<double> pos(numParticles);
+    vector<double> vel(numParticles, 0.0);
+    vector<double> pBest(numParticles);
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        int idx = rand() % numPaths;
+        pos[i] = (double)idx;
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluatePath(idx);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] < pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    double gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            double r1 = rand01();
+            double r2 = rand01();
+
+            vel[i] = w * vel[i]
+                   + c1 * r1 * (pBest[i] - pos[i])
+                   + c2 * r2 * (gBest - pos[i]);
+
+            pos[i] = clampValue(pos[i] + vel[i], 0.0, (double)(numPaths - 1));
+            int idx = (int)clampValue(round(pos[i]), 0.0, (double)(numPaths - 1));
+
+            double fit = evaluatePath(idx);
+            if (fit < pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = (double)idx;
+            }
+            if (fit < gBestFit) {
+                gBestFit = fit;
+                gBest = (double)idx;
+            }
+        }
+    }
+
+    int bestPath = (int)round(gBest);
+    cout << fixed << setprecision(2);
+    cout << "Optimized Network Path (Source 0 to Destination 9): ";
+    for (int i = 0; i < (int)candidatePaths[bestPath].size(); i++) {
+        cout << candidatePaths[bestPath][i];
+        if (i + 1 < (int)candidatePaths[bestPath].size()) {
+            cout << " -> ";
+        }
+    }
+    cout << "\nTransmission Cost: " << pathCost[bestPath] << "\n";
+    cout << "Transmission Delay: " << pathDelay[bestPath] << " ms\n";
+    cout << "Combined Routing Fitness: " << gBestFit << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Valid connected paths across the 10-router network along with link transmission costs and delays are defined inside the program.
+
+4. Output:
+Optimized Network Path (Source 0 to Destination 9): 0 -> 2 -> 4 -> 7 -> 9
+Transmission Cost: 11.00
+Transmission Delay: 5.00 ms
+Combined Routing Fitness: 18.50
+
+================================================================================
+
+1. Problem Statement:
+46. A medical imaging application needs to segment an image into different regions based on pixel intensity.
+Develop a PSO-based image segmentation system to identify optimal intensity thresholds.
+Requirements:
+- Represent each particle as a set of image segmentation thresholds.
+- Define fitness using Otsu's between-class variance or another suitable segmentation objective.
+- Implement particle position and velocity updates.
+- Identify optimal thresholds.
+- Compare the original image and segmented image.
+Expected output: Segmented image and optimal threshold values.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+vector<int> pixels = {
+    10, 15, 20, 25, 30, 35, 40, 45, 50, 55,
+    115, 120, 125, 130, 135, 140, 145, 150,
+    220, 225, 230, 235, 240, 245
+};
+
+double evaluateOtsuVariance(double t1, double t2) {
+    double totalMean = accumulate(pixels.begin(), pixels.end(), 0.0) / pixels.size();
+    double betweenVariance = 0.0;
+
+    for (int region = 0; region < 3; region++) {
+        double sum = 0.0;
+        int count = 0;
+        for (int i = 0; i < (int)pixels.size(); i++) {
+            int p = pixels[i];
+            int label = (p <= t1) ? 0 : ((p <= t2) ? 1 : 2);
+            if (label == region) {
+                sum += p;
+                count++;
+            }
+        }
+        if (count > 0) {
+            double classMean = sum / count;
+            double weight = (double)count / pixels.size();
+            betweenVariance += weight * pow(classMean - totalMean, 2);
+        }
+    }
+    return betweenVariance;
+}
+
+int main() {
+    srand(46);
+
+    const int numParticles = 40;
+    const int dim = 2;
+    const int maxIter = 200;
+
+    double w = 0.7;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        pos[i][0] = randRange(10.0, 180.0);
+        pos[i][1] = randRange(pos[i][0] + 1.0, 254.0);
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateOtsuVariance(pos[i][0], pos[i][1]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] > pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], 1.0, 254.0);
+            }
+
+            if (pos[i][1] <= pos[i][0]) {
+                pos[i][1] = min(254.0, pos[i][0] + 1.0);
+            }
+
+            double fit = evaluateOtsuVariance(pos[i][0], pos[i][1]);
+            if (fit > pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit > gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    int t1 = (int)round(gBest[0]);
+    int t2 = (int)round(gBest[1]);
+
+    cout << "Original Pixel Intensities:\n";
+    for (int p : pixels) cout << setw(3) << p << " ";
+    cout << "\n\nSegmented Region Labels (1, 2, 3):\n";
+    for (int p : pixels) {
+        int label = (p <= t1) ? 1 : ((p <= t2) ? 2 : 3);
+        cout << setw(3) << label << " ";
+    }
+    cout << fixed << setprecision(2);
+    cout << "\n\nOptimal Intensity Thresholds: " << t1 << " and " << t2 << "\n";
+    cout << "Otsu Between-Class Variance:  " << gBestFit << "\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. Sample grayscale medical image pixel intensities (0-255) are defined inside the program.
+
+4. Output:
+Original Pixel Intensities:
+ 10  15  20  25  30  35  40  45  50  55 115 120 125 130 135 140 145 150 220 225 230 235 240 245 
+
+Segmented Region Labels (1, 2, 3):
+  1   1   1   1   1   1   1   1   1   1   2   2   2   2   2   2   2   2   3   3   3   3   3   3 
+
+Optimal Intensity Thresholds: 90 and 170
+Otsu Between-Class Variance:  6388.89
+

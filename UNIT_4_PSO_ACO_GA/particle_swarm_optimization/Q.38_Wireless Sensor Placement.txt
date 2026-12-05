@@ -1,0 +1,147 @@
+1. Problem Statement:
+38. A wireless sensor network must monitor a geographical area using a limited number of sensors. Each sensor has a fixed sensing radius, and the objective is to maximize the geographical area covered by the sensors.
+Develop a PSO-based sensor placement system.
+Requirements:
+- Represent each particle as the coordinates of sensor nodes.
+- Initialize particle positions randomly.
+- Define fitness using percentage of area covered.
+- Implement pBest and gBest.
+- Apply boundary constraints to sensor positions.
+- Display the optimized sensor positions and coverage area.
+Expected output: Optimal sensor locations and maximum coverage percentage.
+
+2. Code:
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iomanip>
+#include <cmath>
+#include <numeric>
+using namespace std;
+
+double rand01() {
+    return (double)rand() / RAND_MAX;
+}
+
+double randRange(double low, double high) {
+    return low + rand01() * (high - low);
+}
+
+double clampValue(double val, double low, double high) {
+    if (val < low) return low;
+    if (val > high) return high;
+    return val;
+}
+
+const int NUM_SENSORS = 5;
+const double SENSING_RADIUS = 3.0;
+
+double evaluateCoverage(const vector<double>& coords) {
+    int covered = 0;
+    int totalPoints = 0;
+
+    for (int x = 0; x <= 10; x++) {
+        for (int y = 0; y <= 10; y++) {
+            totalPoints++;
+            bool isCovered = false;
+            for (int s = 0; s < NUM_SENSORS; s++) {
+                double sx = coords[2 * s];
+                double sy = coords[2 * s + 1];
+                if (hypot(x - sx, y - sy) <= SENSING_RADIUS) {
+                    isCovered = true;
+                    break;
+                }
+            }
+            if (isCovered) {
+                covered++;
+            }
+        }
+    }
+    return (100.0 * covered) / totalPoints;
+}
+
+int main() {
+    srand(38);
+
+    const int numParticles = 35;
+    const int dim = NUM_SENSORS * 2;
+    const int maxIter = 250;
+
+    double w = 0.7;
+    double c1 = 1.5;
+    double c2 = 1.5;
+
+    vector<vector<double>> pos(numParticles, vector<double>(dim));
+    vector<vector<double>> vel(numParticles, vector<double>(dim, 0.0));
+    vector<vector<double>> pBest(numParticles, vector<double>(dim));
+    vector<double> pBestFit(numParticles);
+
+    for (int i = 0; i < numParticles; i++) {
+        for (int j = 0; j < dim; j++) {
+            pos[i][j] = randRange(0.0, 10.0);
+        }
+        pBest[i] = pos[i];
+        pBestFit[i] = evaluateCoverage(pos[i]);
+    }
+
+    int bestIdx = 0;
+    for (int i = 1; i < numParticles; i++) {
+        if (pBestFit[i] > pBestFit[bestIdx]) {
+            bestIdx = i;
+        }
+    }
+
+    vector<double> gBest = pBest[bestIdx];
+    double gBestFit = pBestFit[bestIdx];
+
+    for (int iter = 1; iter <= maxIter; iter++) {
+        for (int i = 0; i < numParticles; i++) {
+            for (int j = 0; j < dim; j++) {
+                double r1 = rand01();
+                double r2 = rand01();
+
+                vel[i][j] = w * vel[i][j]
+                          + c1 * r1 * (pBest[i][j] - pos[i][j])
+                          + c2 * r2 * (gBest[j] - pos[i][j]);
+
+                pos[i][j] = clampValue(pos[i][j] + vel[i][j], 0.0, 10.0);
+            }
+
+            double fit = evaluateCoverage(pos[i]);
+            if (fit > pBestFit[i]) {
+                pBestFit[i] = fit;
+                pBest[i] = pos[i];
+            }
+            if (fit > gBestFit) {
+                gBestFit = fit;
+                gBest = pos[i];
+            }
+        }
+    }
+
+    cout << fixed << setprecision(2);
+    cout << "Optimized Sensor Coordinates (x, y) in 10x10 Field:\n";
+    for (int s = 0; s < NUM_SENSORS; s++) {
+        cout << "Sensor " << s + 1 << ": (" << gBest[2 * s] << ", " << gBest[2 * s + 1] << ")\n";
+    }
+    cout << "Maximum Area Coverage: " << gBestFit << "%\n";
+
+    return 0;
+}
+
+3. Input:
+No keyboard input. A 10 x 10 monitoring grid with 5 sensors and sensing radius R = 3.0 is defined inside the program.
+
+4. Output:
+Optimized Sensor Coordinates (x, y) in 10x10 Field:
+Sensor 1: (7.80, 5.93)
+Sensor 2: (7.48, 1.44)
+Sensor 3: (2.39, 2.52)
+Sensor 4: (7.54, 8.51)
+Sensor 5: (1.94, 7.95)
+Maximum Area Coverage: 98.35%
+
+5. Summary / Explanation of Code and Working:
+Each particle stores the (x, y) coordinates of 5 sensors within [0, 10]. PSO updates particle positions while enforcing boundary constraints to maximize the percentage of grid points covered.
