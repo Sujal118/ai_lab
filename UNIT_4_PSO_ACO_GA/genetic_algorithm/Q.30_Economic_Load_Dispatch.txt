@@ -1,0 +1,65 @@
+Q.30. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.30. A power generation company operates five generators with different generation capacities and operating costs. The objective is to determine the generation output of each generator to satisfy a specified electricity demand while minimizing the total generation cost. Develop a Genetic Algorithm for economic load dispatch.
+Requirements:
+• Represent generator outputs as chromosomes.
+• Define fitness based on total generation cost.
+• Ensure that total generation meets the required demand.
+• Consider generator capacity constraints.
+• Generate the minimum-cost generation schedule.
+Expected output: Optimal generator output and total generation cost.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ const int N=5;double a[N]={0.003,0.0025,0.004,0.0035,0.0028},b[N]={5.3,5.5,5.0,5.2,5.4},c[N]={100,120,90,110,105};int loA[N]={20,20,10,15,10},hiA[N]={100,90,80,85,75};double demand=250;vector<int>lo(loA,loA+N),hi(hiA,hiA+N);
+ auto cost=[&](const Chromosome&p){double total=0,cost=0;for(int i=0;i<N;i++){total+=p[i];cost+=a[i]*p[i]*p[i]+b[i]*p[i]+c[i];}return cost+1000*abs(total-demand);};
+ auto best=geneticAlgorithm(N,lo,hi,cost,180,700);double total=0,base=0;for(int i=0;i<N;i++){total+=best[i];base+=a[i]*best[i]*best[i]+b[i]*best[i]+c[i];}cout<<"Generator outputs (MW): ";for(int x:best)cout<<x<<' ';cout<<"\nTotal generation: "<<total<<" MW (demand "<<demand<<" MW)\nTotal generation cost: "<<base<<"\n";
+}
+
+
+3. INPUT
+No keyboard input. The five generators’ quadratic cost coefficients, minimum/maximum outputs and 250 MW demand are illustrative values embedded in the program.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 1879.19
+Best chromosome: 54 24 76 55 41 
+Generator outputs (MW): 54 24 76 55 41 
+Total generation: 250.00 MW (demand 250.00 MW)
+Total generation cost: 1879.19
+
+
+5. SUMMARY / WORKING
+Each gene is the output of one generator. The objective adds the generators’ quadratic operating costs and a large penalty if total output differs from demand. Generator minimum and maximum limits are enforced by gene bounds.

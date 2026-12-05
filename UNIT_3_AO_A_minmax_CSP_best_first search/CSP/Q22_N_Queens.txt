@@ -1,0 +1,75 @@
+Q22_N Queens
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+Implement N-Queens problem using CSP
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+int n;
+vector<int> board;
+
+bool isSafe(int row, int col) {
+    for (int previousRow = 0; previousRow < row; previousRow++) {
+        int previousCol = board[previousRow];
+
+        if (previousCol == col ||
+            abs(previousCol - col) == abs(previousRow - row))
+            return false;
+    }
+    return true;
+}
+
+bool solve(int row) {
+    if (row == n) return true;
+
+    for (int col = 0; col < n; col++) {
+        if (isSafe(row, col)) {
+            board[row] = col;
+
+            if (solve(row + 1))
+                return true;
+
+            board[row] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter value of N: ";
+    cin >> n;
+
+    board.assign(n, -1);
+
+    if (!solve(0)) {
+        cout << "No solution exists for N = " << n << "\n";
+        return 0;
+    }
+
+    cout << "\nOne valid N-Queens solution:\n";
+    for (int row = 0; row < n; row++) {
+        for (int col = 0; col < n; col++) {
+            if (board[row] == col) cout << "Q ";
+            else cout << ". ";
+        }
+        cout << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+4
+
+4. OUTPUT
+
+One valid N-Queens solution:
+. Q . .
+. . . Q
+Q . . .
+. . Q .

@@ -1,0 +1,95 @@
+Q62_College Timetable Generation using CSP
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+Real-world scenario: A college timetable generator must assign courses to available
+time slots without violating scheduling constraints.
+Problem statement
+A department must schedule five courses:
+ Course Faculty Student group
+ AI      Faculty A Group 1
+ CN      Faculty B Group 1
+ DBMS Faculty A Group 2
+ OS      Faculty C Group 2
+ ML      Faculty B Group 3
+There are four available time slots and three classrooms.
+The same faculty member or student group cannot attend two courses simultaneously.
+Tasks
+Implement a CSP algorithm to generate a valid timetable.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+const int N = 5;
+string course[N] = {"AI", "CN", "DBMS", "OS", "ML"};
+string faculty[N] = {"A", "B", "A", "C", "B"};
+int groupNo[N] = {1, 1, 2, 2, 3};
+
+int assignedSlot[N], assignedRoom[N];
+bool roomUsed[4][3] = {};
+
+bool isSafe(int c, int slot, int room) {
+    if (roomUsed[slot][room]) return false;
+
+    for (int i = 0; i < c; i++) {
+        if (assignedSlot[i] == slot &&
+            (faculty[i] == faculty[c] || groupNo[i] == groupNo[c]))
+            return false;
+    }
+    return true;
+}
+
+bool solve(int c) {
+    if (c == N) return true;
+
+    for (int slot = 0; slot < 4; slot++) {
+        for (int room = 0; room < 3; room++) {
+            if (isSafe(c, slot, room)) {
+                assignedSlot[c] = slot;
+                assignedRoom[c] = room;
+                roomUsed[slot][room] = true;
+
+                if (solve(c + 1)) return true;
+
+                roomUsed[slot][room] = false;
+                assignedSlot[c] = assignedRoom[c] = -1;
+            }
+        }
+    }
+    return false;
+}
+
+int main() {
+    fill(assignedSlot, assignedSlot + N, -1);
+    fill(assignedRoom, assignedRoom + N, -1);
+
+    if (!solve(0)) {
+        cout << "No valid timetable found.\n";
+        return 0;
+    }
+
+    cout << "Valid College Timetable:\n";
+    for (int i = 0; i < N; i++) {
+        cout << course[i] << " | Faculty " << faculty[i]
+             << " | Group " << groupNo[i]
+             << " | Slot " << assignedSlot[i] + 1
+             << " | Classroom " << assignedRoom[i] + 1 << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+No input required. Course, faculty, student-group, time-slot and classroom details are predefined in the program.
+
+4. OUTPUT
+
+Valid College Timetable:
+AI | Faculty A | Group 1 | Slot 1 | Classroom 1
+CN | Faculty B | Group 1 | Slot 2 | Classroom 1
+DBMS | Faculty A | Group 2 | Slot 2 | Classroom 2
+OS | Faculty C | Group 2 | Slot 1 | Classroom 2
+ML | Faculty B | Group 3 | Slot 1 | Classroom 3

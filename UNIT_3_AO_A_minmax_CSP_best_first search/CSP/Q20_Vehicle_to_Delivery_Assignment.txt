@@ -1,0 +1,117 @@
+Q20_Vehicle to Delivery Assignment
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A logistics company has five delivery vehicles and ten delivery locations. Each vehicle
+has a limited carrying capacity, and certain delivery locations have time restrictions.
+Develop and implement CSP-based delivery assignment system.
+Requirements:
+    • Define delivery locations as variables.
+    • Define vehicles as domains.
+    • Ensure vehicle capacity constraints are satisfied.
+    • Ensure delivery time restrictions are followed.
+    • Generate a valid vehicle-to-delivery assignment.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Delivery {
+    int demand, earliest, latest, vehicle, slot;
+};
+
+int n, v, slots;
+vector<Delivery> delivery;
+vector<int> capacity, usedCapacity;
+vector<vector<bool>> occupied;
+
+bool solve(int index) {
+    if (index == n) return true;
+
+    for (int vehicle = 0; vehicle < v; vehicle++) {
+        if (usedCapacity[vehicle] + delivery[index].demand > capacity[vehicle])
+            continue;
+
+        for (int slot = delivery[index].earliest;
+             slot <= delivery[index].latest && slot < slots; slot++) {
+            if (!occupied[vehicle][slot]) {
+                occupied[vehicle][slot] = true;
+                usedCapacity[vehicle] += delivery[index].demand;
+                delivery[index].vehicle = vehicle;
+                delivery[index].slot = slot;
+
+                if (solve(index + 1)) return true;
+
+                occupied[vehicle][slot] = false;
+                usedCapacity[vehicle] -= delivery[index].demand;
+                delivery[index].vehicle = -1;
+                delivery[index].slot = -1;
+            }
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of delivery locations, vehicles and time slots: ";
+    cin >> n >> v >> slots;
+
+    delivery.resize(n);
+    capacity.resize(v);
+    usedCapacity.assign(v, 0);
+    occupied.assign(v, vector<bool>(slots, false));
+
+    cout << "Enter capacity of each vehicle:\n";
+    for (int i = 0; i < v; i++) cin >> capacity[i];
+
+    cout << "For each delivery enter demand, earliest slot and latest slot (0-based):\n";
+    for (int i = 0; i < n; i++) {
+        cin >> delivery[i].demand >> delivery[i].earliest >> delivery[i].latest;
+        delivery[i].vehicle = delivery[i].slot = -1;
+    }
+
+    if (!solve(0)) {
+        cout << "No valid vehicle-to-delivery assignment found.\n";
+        return 0;
+    }
+
+    cout << "\nVehicle-to-Delivery Assignment:\n";
+    for (int i = 0; i < n; i++) {
+        cout << "Location " << i + 1
+             << " -> Vehicle " << delivery[i].vehicle + 1
+             << ", Time Slot " << delivery[i].slot
+             << ", Demand " << delivery[i].demand << "\n";
+    }
+
+    cout << "\nVehicle loads:\n";
+    for (int i = 0; i < v; i++)
+        cout << "Vehicle " << i + 1 << ": "
+             << usedCapacity[i] << "/" << capacity[i] << "\n";
+
+    return 0;
+}
+
+3. INPUT
+
+5 2 3
+6 6
+3 0 1
+2 0 2
+4 1 2
+2 0 1
+1 0 2
+
+4. OUTPUT
+
+Vehicle-to-Delivery Assignment:
+Location 1 -> Vehicle 1, Time Slot 0, Demand 3
+Location 2 -> Vehicle 1, Time Slot 1, Demand 2
+Location 3 -> Vehicle 2, Time Slot 1, Demand 4
+Location 4 -> Vehicle 2, Time Slot 0, Demand 2
+Location 5 -> Vehicle 1, Time Slot 2, Demand 1
+
+Vehicle loads:
+Vehicle 1: 6/6
+Vehicle 2: 6/6

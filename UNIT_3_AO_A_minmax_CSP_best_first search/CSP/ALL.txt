@@ -1,0 +1,1086 @@
+ALL CSP PROBLEMS
+==============================================================================
+
+
+
+##############################################################################Q14_University Examination Timetable
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A university needs to prepare an examination timetable for five subjects: Artificial
+Intelligence, Computer Networks, DBMS, Operating Systems and Machine Learning.
+The examinations must be scheduled across three days with four available time slots
+per day.
+Some students have enrolled in multiple subjects, and therefore examinations for
+those subjects must not be scheduled simultaneously.
+Implement the CSP problem.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+const int N = 5;
+string subject[N] = {"AI", "CN", "DBMS", "OS", "ML"};
+int slotAssigned[N];
+bool conflict[N][N] = {};
+
+bool isSafe(int subjectIndex, int slot) {
+    for (int i = 0; i < N; i++) {
+        if (conflict[subjectIndex][i] && slotAssigned[i] == slot)
+            return false;
+    }
+    return true;
+}
+
+bool solve(int index) {
+    if (index == N) return true;
+
+    for (int slot = 0; slot < 12; slot++) {
+        if (isSafe(index, slot)) {
+            slotAssigned[index] = slot;
+
+            if (solve(index + 1))
+                return true;
+
+            slotAssigned[index] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    int m;
+    cout << "Enter number of subject-conflict pairs: ";
+    cin >> m;
+
+    cout << "Subject numbers: 0=AI, 1=CN, 2=DBMS, 3=OS, 4=ML\n";
+    cout << "Enter each conflicting pair:\n";
+
+    for (int i = 0; i < m; i++) {
+        int a, b;
+        cin >> a >> b;
+        conflict[a][b] = conflict[b][a] = true;
+    }
+
+    fill(slotAssigned, slotAssigned + N, -1);
+
+    if (!solve(0)) {
+        cout << "No valid timetable found.\n";
+        return 0;
+    }
+
+    cout << "\nValid Examination Timetable:\n";
+    for (int i = 0; i < N; i++) {
+        cout << subject[i] << " -> Day " << slotAssigned[i] / 4 + 1
+             << ", Slot " << slotAssigned[i] % 4 + 1 << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+4
+0 1
+1 3
+2 4
+0 2
+
+4. OUTPUT
+
+Enter number of subject-conflict pairs: Subject numbers: 0=AI, 1=CN, 2=DBMS, 3=OS, 4=ML
+Enter each conflicting pair:
+
+Valid Examination Timetable:
+AI -> Day 1, Slot 1
+CN -> Day 1, Slot 2
+DBMS -> Day 1, Slot 2
+OS -> Day 1, Slot 1
+ML -> Day 1, Slot 1
+
+
+Q15_Classroom Allocation
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A university has five classrooms and six courses that must be conducted during the
+same time period. Each classroom has a different seating capacity, and each course
+has a specified student strength.
+Develop and implement a CSP-based classroom allocation system.
+Requirements:
+    • Define courses as variables.
+    • Define available classrooms as domains.
+    • Ensure that each course is allocated a classroom with sufficient capacity.
+    • Ensure that no classroom is allocated to more than one course simultaneously.
+    • Generate a valid classroom allocation.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+int courses, rooms;
+vector<int> strength, capacity, assignedRoom;
+vector<bool> used;
+
+bool solve(int course) {
+    if (course == courses) return true;
+
+    for (int r = 0; r < rooms; r++) {
+        if (!used[r] && capacity[r] >= strength[course]) {
+            used[r] = true;
+            assignedRoom[course] = r;
+
+            if (solve(course + 1))
+                return true;
+
+            used[r] = false;
+            assignedRoom[course] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of courses and classrooms: ";
+    cin >> courses >> rooms;
+
+    strength.resize(courses);
+    capacity.resize(rooms);
+    assignedRoom.assign(courses, -1);
+    used.assign(rooms, false);
+
+    cout << "Enter student strength of each course:\n";
+    for (int i = 0; i < courses; i++)
+        cin >> strength[i];
+
+    cout << "Enter capacity of each classroom:\n";
+    for (int i = 0; i < rooms; i++)
+        cin >> capacity[i];
+
+    if (!solve(0)) {
+        cout << "No valid allocation is possible.\n";
+        cout << "Every course needs a separate classroom in the same time period.\n";
+        return 0;
+    }
+
+    cout << "\nClassroom Allocation:\n";
+    for (int i = 0; i < courses; i++)
+        cout << "Course " << i + 1 << " -> Classroom "
+             << assignedRoom[i] + 1 << "\n";
+
+    return 0;
+}
+
+3. INPUT
+
+6 5
+40 30 25 20 15 10
+50 40 30 25 20
+
+4. OUTPUT
+
+Enter number of courses and classrooms: Enter student strength of each course:
+Enter capacity of each classroom:
+
+No valid allocation is possible.
+Every course needs a separate classroom in the same time period.
+
+Note: The given problem statement specifies 6 courses, 5 classrooms and the same time period, with no classroom reused simultaneously. Therefore, a valid allocation is mathematically impossible.
+
+
+Q16_Employee Shift Scheduling
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A hospital needs to assign employees to morning, afternoon and night shifts for a
+particular day.
+Each employee has availability constraints, and every shift requires a minimum
+number of employees.
+Develop and implement a CSP-based employee scheduling system.
+Requirements:
+    • Define employees as variables.
+    • Define available shifts as domains.
+    • Ensure that employees are assigned only to available shifts.
+    • Ensure minimum staffing requirements are satisfied.
+    • Generate a valid shift schedule.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+int n, requiredStaff[3], countStaff[3];
+vector<string> employeeName;
+vector<array<int, 3>> availableShift;
+vector<int> assigned;
+
+bool possible(int index) {
+    for (int s = 0; s < 3; s++) {
+        int remaining = 0;
+        for (int i = index; i < n; i++)
+            if (availableShift[i][s]) remaining++;
+
+        if (countStaff[s] + remaining < requiredStaff[s])
+            return false;
+    }
+    return true;
+}
+
+bool solve(int index) {
+    if (index == n) {
+        for (int s = 0; s < 3; s++)
+            if (countStaff[s] < requiredStaff[s]) return false;
+        return true;
+    }
+
+    for (int s = 0; s < 3; s++) {
+        if (availableShift[index][s]) {
+            assigned[index] = s;
+            countStaff[s]++;
+
+            if (possible(index + 1) && solve(index + 1))
+                return true;
+
+            countStaff[s]--;
+            assigned[index] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of employees: ";
+    cin >> n;
+
+    cout << "Enter minimum staff required for Morning, Afternoon, Night: ";
+    for (int s = 0; s < 3; s++) cin >> requiredStaff[s];
+
+    employeeName.resize(n);
+    availableShift.resize(n);
+    assigned.assign(n, -1);
+
+    cout << "For each employee enter: Name M A N (1=available, 0=not available)\n";
+    for (int i = 0; i < n; i++) {
+        cin >> employeeName[i];
+        for (int s = 0; s < 3; s++)
+            cin >> availableShift[i][s];
+    }
+
+    if (!solve(0)) {
+        cout << "No valid shift schedule found.\n";
+        return 0;
+    }
+
+    string shiftName[3] = {"Morning", "Afternoon", "Night"};
+    cout << "\nEmployee Shift Schedule:\n";
+    for (int i = 0; i < n; i++)
+        cout << employeeName[i] << " -> " << shiftName[assigned[i]] << "\n";
+
+    cout << "\nStaff count: ";
+    for (int s = 0; s < 3; s++)
+        cout << shiftName[s] << "=" << countStaff[s] << " ";
+    cout << "\n";
+    return 0;
+}
+
+3. INPUT
+
+6
+2 2 1
+Asha 1 0 0
+Ravi 1 1 0
+Neha 0 1 0
+Kiran 0 1 1
+Maya 0 0 1
+Arun 0 0 1
+
+4. OUTPUT
+
+Employee Shift Schedule:
+Asha -> Morning
+Ravi -> Morning
+Neha -> Afternoon
+Kiran -> Afternoon
+Maya -> Night
+Arun -> Night
+
+Staff count: Morning=2 Afternoon=2 Night=2
+
+
+Q17_Map Coloring
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A government wants to color a map containing seven neighboring states using four
+colors: Red, Green, Blue and Yellow.
+No two adjacent states should have the same color.
+Develop and implement a CSP-based map coloring application.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+const int N = 7;
+string stateName[N] = {
+    "State1", "State2", "State3", "State4",
+    "State5", "State6", "State7"
+};
+string colors[4] = {"Red", "Green", "Blue", "Yellow"};
+vector<int> graph[N];
+int assigned[N];
+
+bool isSafe(int state, int color) {
+    for (int neighbour : graph[state])
+        if (assigned[neighbour] == color)
+            return false;
+    return true;
+}
+
+bool solve(int state) {
+    if (state == N) return true;
+
+    for (int c = 0; c < 4; c++) {
+        if (isSafe(state, c)) {
+            assigned[state] = c;
+
+            if (solve(state + 1))
+                return true;
+
+            assigned[state] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    int edges;
+    cout << "Enter number of neighbouring-state pairs: ";
+    cin >> edges;
+
+    cout << "Use state numbers 1 to 7. Enter each adjacent pair:\n";
+    for (int i = 0; i < edges; i++) {
+        int a, b;
+        cin >> a >> b;
+        --a; --b;
+        graph[a].push_back(b);
+        graph[b].push_back(a);
+    }
+
+    fill(assigned, assigned + N, -1);
+
+    if (!solve(0)) {
+        cout << "No valid coloring found.\n";
+        return 0;
+    }
+
+    cout << "\nMap Coloring:\n";
+    for (int i = 0; i < N; i++)
+        cout << stateName[i] << " -> " << colors[assigned[i]] << "\n";
+
+    return 0;
+}
+
+3. INPUT
+
+8
+1 2
+1 3
+2 3
+2 4
+3 4
+3 5
+4 6
+5 7
+
+4. OUTPUT
+
+Map Coloring:
+State1 -> Red
+State2 -> Green
+State3 -> Blue
+State4 -> Red
+State5 -> Red
+State6 -> Green
+State7 -> Green
+
+
+Q18_Airline Crew Assignment
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+Problem 6: Airline Crew Assignment
+An airline needs to assign pilots and cabin crew members to different flights. Each crew
+member has specific qualifications, availability and duty-hour restrictions.
+Develop and implement a CSP-based crew assignment system.
+Requirements:
+    • Define flights as variables.
+    • Define eligible crew combinations as domains.
+    • Ensure that crew members are qualified for assigned flights.
+    • Prevent assignment of the same crew member to overlapping flights.
+    • Satisfy crew availability and duty-hour constraints.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Option {
+    int pilot, cabin;
+};
+
+int flights;
+vector<vector<Option>> domainList;
+vector<pair<int, int>> flightTime;
+vector<Option> answer;
+
+bool overlaps(int a, int b) {
+    return max(flightTime[a].first, flightTime[b].first) <
+           min(flightTime[a].second, flightTime[b].second);
+}
+
+bool solve(int flight) {
+    if (flight == flights) return true;
+
+    for (Option option : domainList[flight]) {
+        bool valid = true;
+
+        for (int previous = 0; previous < flight; previous++) {
+            if (overlaps(flight, previous) &&
+                (option.pilot == answer[previous].pilot ||
+                 option.pilot == answer[previous].cabin ||
+                 option.cabin == answer[previous].pilot ||
+                 option.cabin == answer[previous].cabin)) {
+                valid = false;
+                break;
+            }
+        }
+
+        if (valid) {
+            answer[flight] = option;
+            if (solve(flight + 1)) return true;
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of flights: ";
+    cin >> flights;
+
+    domainList.resize(flights);
+    flightTime.resize(flights);
+    answer.resize(flights);
+
+    for (int i = 0; i < flights; i++) {
+        int options;
+        cout << "Enter start time, end time and number of eligible crew combinations for Flight "
+             << i + 1 << ": ";
+        cin >> flightTime[i].first >> flightTime[i].second >> options;
+
+        cout << "Enter PilotID and CabinCrewID for each eligible combination:\n";
+        for (int j = 0; j < options; j++) {
+            Option op;
+            cin >> op.pilot >> op.cabin;
+            domainList[i].push_back(op);
+        }
+    }
+
+    if (!solve(0)) {
+        cout << "No valid crew assignment found.\n";
+        return 0;
+    }
+
+    cout << "\nFlight Crew Assignment:\n";
+    for (int i = 0; i < flights; i++) {
+        cout << "Flight " << i + 1
+             << " -> Pilot " << answer[i].pilot
+             << ", Cabin Crew " << answer[i].cabin << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+2
+1 4 2
+101 201
+102 202
+3 6 2
+101 203
+103 202
+
+4. OUTPUT
+
+Flight Crew Assignment:
+Flight 1 -> Pilot 101, Cabin Crew 201
+Flight 2 -> Pilot 103, Cabin Crew 202
+
+Note: Each flight's domain contains only crew combinations already checked for qualification, availability and duty-hour limits. The program additionally prevents crew reuse on overlapping flights.
+
+
+Q19_Job Scheduling
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+manufacturing company has multiple machines and several jobs. Each job consists of
+a sequence of operations, and each operation requires a specific machine and
+processing time.
+Develop and implement a CSP-based job scheduling system.
+Requirements:
+    • Define job operations as variables.
+    • Define possible starting times as domains.
+    • Ensure that two operations do not use the same machine simultaneously.
+    • Maintain the precedence order of operations.
+    • Generate a valid schedule.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Operation {
+    int job, order, machine, duration, start;
+};
+
+int jobs, horizon;
+vector<Operation> operations;
+vector<int> jobLastEnd;
+
+bool canPlace(int index, int start) {
+    Operation &op = operations[index];
+
+    if (op.order > 0 && start < jobLastEnd[op.job])
+        return false;
+
+    for (int i = 0; i < index; i++) {
+        if (operations[i].machine == op.machine) {
+            int a1 = start, a2 = start + op.duration;
+            int b1 = operations[i].start;
+            int b2 = b1 + operations[i].duration;
+
+            if (max(a1, b1) < min(a2, b2))
+                return false;
+        }
+    }
+    return true;
+}
+
+bool solve(int index) {
+    if (index == (int)operations.size()) return true;
+
+    Operation &op = operations[index];
+    int oldEnd = jobLastEnd[op.job];
+
+    for (int start = (op.order == 0 ? 0 : oldEnd);
+         start + op.duration <= horizon; start++) {
+        if (canPlace(index, start)) {
+            op.start = start;
+            jobLastEnd[op.job] = start + op.duration;
+
+            if (solve(index + 1)) return true;
+
+            op.start = -1;
+            jobLastEnd[op.job] = oldEnd;
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of jobs and scheduling time horizon: ";
+    cin >> jobs >> horizon;
+
+    int totalOperations = 0;
+    vector<int> operationCount(jobs);
+
+    cout << "Enter number of operations for each job:\n";
+    for (int j = 0; j < jobs; j++) {
+        cin >> operationCount[j];
+        totalOperations += operationCount[j];
+    }
+
+    cout << "For each job, enter MachineID and processing time for each operation in order:\n";
+    for (int j = 0; j < jobs; j++) {
+        for (int k = 0; k < operationCount[j]; k++) {
+            Operation op;
+            op.job = j;
+            op.order = k;
+            cin >> op.machine >> op.duration;
+            op.start = -1;
+            operations.push_back(op);
+        }
+    }
+
+    jobLastEnd.assign(jobs, 0);
+
+    if (!solve(0)) {
+        cout << "No valid schedule found within the given time horizon.\n";
+        return 0;
+    }
+
+    cout << "\nValid Job Schedule:\n";
+    for (const auto &op : operations) {
+        cout << "Job " << op.job + 1
+             << ", Operation " << op.order + 1
+             << ", Machine " << op.machine
+             << ", Start " << op.start
+             << ", Finish " << op.start + op.duration << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+2 8
+2 2
+1 2
+2 2
+2 1
+1 2
+
+4. OUTPUT
+
+Valid Job Schedule:
+Job 1, Operation 1, Machine 1, Start 0, Finish 2
+Job 1, Operation 2, Machine 2, Start 2, Finish 4
+Job 2, Operation 1, Machine 2, Start 0, Finish 1
+Job 2, Operation 2, Machine 1, Start 2, Finish 4
+
+
+Q20_Vehicle to Delivery Assignment
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A logistics company has five delivery vehicles and ten delivery locations. Each vehicle
+has a limited carrying capacity, and certain delivery locations have time restrictions.
+Develop and implement CSP-based delivery assignment system.
+Requirements:
+    • Define delivery locations as variables.
+    • Define vehicles as domains.
+    • Ensure vehicle capacity constraints are satisfied.
+    • Ensure delivery time restrictions are followed.
+    • Generate a valid vehicle-to-delivery assignment.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Delivery {
+    int demand, earliest, latest, vehicle, slot;
+};
+
+int n, v, slots;
+vector<Delivery> delivery;
+vector<int> capacity, usedCapacity;
+vector<vector<bool>> occupied;
+
+bool solve(int index) {
+    if (index == n) return true;
+
+    for (int vehicle = 0; vehicle < v; vehicle++) {
+        if (usedCapacity[vehicle] + delivery[index].demand > capacity[vehicle])
+            continue;
+
+        for (int slot = delivery[index].earliest;
+             slot <= delivery[index].latest && slot < slots; slot++) {
+            if (!occupied[vehicle][slot]) {
+                occupied[vehicle][slot] = true;
+                usedCapacity[vehicle] += delivery[index].demand;
+                delivery[index].vehicle = vehicle;
+                delivery[index].slot = slot;
+
+                if (solve(index + 1)) return true;
+
+                occupied[vehicle][slot] = false;
+                usedCapacity[vehicle] -= delivery[index].demand;
+                delivery[index].vehicle = -1;
+                delivery[index].slot = -1;
+            }
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of delivery locations, vehicles and time slots: ";
+    cin >> n >> v >> slots;
+
+    delivery.resize(n);
+    capacity.resize(v);
+    usedCapacity.assign(v, 0);
+    occupied.assign(v, vector<bool>(slots, false));
+
+    cout << "Enter capacity of each vehicle:\n";
+    for (int i = 0; i < v; i++) cin >> capacity[i];
+
+    cout << "For each delivery enter demand, earliest slot and latest slot (0-based):\n";
+    for (int i = 0; i < n; i++) {
+        cin >> delivery[i].demand >> delivery[i].earliest >> delivery[i].latest;
+        delivery[i].vehicle = delivery[i].slot = -1;
+    }
+
+    if (!solve(0)) {
+        cout << "No valid vehicle-to-delivery assignment found.\n";
+        return 0;
+    }
+
+    cout << "\nVehicle-to-Delivery Assignment:\n";
+    for (int i = 0; i < n; i++) {
+        cout << "Location " << i + 1
+             << " -> Vehicle " << delivery[i].vehicle + 1
+             << ", Time Slot " << delivery[i].slot
+             << ", Demand " << delivery[i].demand << "\n";
+    }
+
+    cout << "\nVehicle loads:\n";
+    for (int i = 0; i < v; i++)
+        cout << "Vehicle " << i + 1 << ": "
+             << usedCapacity[i] << "/" << capacity[i] << "\n";
+
+    return 0;
+}
+
+3. INPUT
+
+5 2 3
+6 6
+3 0 1
+2 0 2
+4 1 2
+2 0 1
+1 0 2
+
+4. OUTPUT
+
+Vehicle-to-Delivery Assignment:
+Location 1 -> Vehicle 1, Time Slot 0, Demand 3
+Location 2 -> Vehicle 1, Time Slot 1, Demand 2
+Location 3 -> Vehicle 2, Time Slot 1, Demand 4
+Location 4 -> Vehicle 2, Time Slot 0, Demand 2
+Location 5 -> Vehicle 1, Time Slot 2, Demand 1
+
+Vehicle loads:
+Vehicle 1: 6/6
+Vehicle 2: 6/6
+
+
+Q21_Student Project Group Allocation
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A university needs to form student project groups based on students' skills and project
+requirements.
+Each project requires specific skills, and students can participate in only one project.
+Develop a CSP-based project allocation system.
+Requirements:
+    • Define projects as variables.
+    • Define eligible student groups as domains.
+    • Ensure that every project receives the required skills.
+    • Ensure that no student is assigned to multiple projects.
+    • Generate a valid project allocation.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+int students, projects, skills, maxGroupSize;
+vector<string> studentName, projectName, skillName;
+vector<vector<int>> hasSkill, needsSkill, groups;
+vector<vector<int>> answer;
+
+bool groupCovers(const vector<int>& group, int project) {
+    vector<bool> covered(skills, false);
+
+    for (int student : group)
+        for (int s = 0; s < skills; s++)
+            if (hasSkill[student][s]) covered[s] = true;
+
+    for (int s = 0; s < skills; s++)
+        if (needsSkill[project][s] && !covered[s]) return false;
+
+    return true;
+}
+
+bool chooseGroup(int project, int nextStudent, vector<int>& current) {
+    if (!current.empty() && groupCovers(current, project)) {
+        answer[project] = current;
+        return true;
+    }
+
+    if ((int)current.size() == maxGroupSize) return false;
+
+    for (int s = nextStudent; s < students; s++) {
+        if (groups[s][0] == 0) {
+            current.push_back(s);
+            groups[s][0] = 1;
+
+            if (chooseGroup(project, s + 1, current))
+                return true;
+
+            groups[s][0] = 0;
+            current.pop_back();
+        }
+    }
+    return false;
+}
+
+bool solve(int project) {
+    if (project == projects) return true;
+
+    vector<int> current;
+    if (chooseGroup(project, 0, current)) {
+        if (solve(project + 1)) return true;
+
+        for (int student : answer[project])
+            groups[student][0] = 0;
+        answer[project].clear();
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of students, projects, skills and maximum group size: ";
+    cin >> students >> projects >> skills >> maxGroupSize;
+
+    studentName.resize(students);
+    projectName.resize(projects);
+    skillName.resize(skills);
+    hasSkill.assign(students, vector<int>(skills));
+    needsSkill.assign(projects, vector<int>(skills));
+    groups.assign(students, vector<int>(1, 0));
+    answer.resize(projects);
+
+    cout << "Enter skill names:\n";
+    for (auto &s : skillName) cin >> s;
+
+    cout << "For each student enter name followed by " << skills
+         << " skill flags (1=has skill, 0=does not):\n";
+    for (int i = 0; i < students; i++) {
+        cin >> studentName[i];
+        for (int s = 0; s < skills; s++) cin >> hasSkill[i][s];
+    }
+
+    cout << "For each project enter name followed by " << skills
+         << " required-skill flags:\n";
+    for (int p = 0; p < projects; p++) {
+        cin >> projectName[p];
+        for (int s = 0; s < skills; s++) cin >> needsSkill[p][s];
+    }
+
+    if (!solve(0)) {
+        cout << "No valid project group allocation found.\n";
+        return 0;
+    }
+
+    cout << "\nProject Group Allocation:\n";
+    for (int p = 0; p < projects; p++) {
+        cout << projectName[p] << ": ";
+        for (int student : answer[p])
+            cout << studentName[student] << " ";
+        cout << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+4 2 3 2
+AI Web Database
+Asha 1 1 0
+Ravi 1 0 1
+Neha 0 1 1
+Kiran 1 0 0
+ProjectA 1 1 0
+ProjectB 0 0 1
+
+4. OUTPUT
+
+Project Group Allocation:
+ProjectA: Asha
+ProjectB: Ravi
+
+
+Q22_N Queens
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+Implement N-Queens problem using CSP
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+int n;
+vector<int> board;
+
+bool isSafe(int row, int col) {
+    for (int previousRow = 0; previousRow < row; previousRow++) {
+        int previousCol = board[previousRow];
+
+        if (previousCol == col ||
+            abs(previousCol - col) == abs(previousRow - row))
+            return false;
+    }
+    return true;
+}
+
+bool solve(int row) {
+    if (row == n) return true;
+
+    for (int col = 0; col < n; col++) {
+        if (isSafe(row, col)) {
+            board[row] = col;
+
+            if (solve(row + 1))
+                return true;
+
+            board[row] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter value of N: ";
+    cin >> n;
+
+    board.assign(n, -1);
+
+    if (!solve(0)) {
+        cout << "No solution exists for N = " << n << "\n";
+        return 0;
+    }
+
+    cout << "\nOne valid N-Queens solution:\n";
+    for (int row = 0; row < n; row++) {
+        for (int col = 0; col < n; col++) {
+            if (board[row] == col) cout << "Q ";
+            else cout << ". ";
+        }
+        cout << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+4
+
+4. OUTPUT
+
+One valid N-Queens solution:
+. Q . .
+. . . Q
+Q . . .
+. . Q .
+
+
+Q62_College Timetable Generation using CSP
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+Real-world scenario: A college timetable generator must assign courses to available
+time slots without violating scheduling constraints.
+Problem statement
+A department must schedule five courses:
+ Course Faculty Student group
+ AI      Faculty A Group 1
+ CN      Faculty B Group 1
+ DBMS Faculty A Group 2
+ OS      Faculty C Group 2
+ ML      Faculty B Group 3
+There are four available time slots and three classrooms.
+The same faculty member or student group cannot attend two courses simultaneously.
+Tasks
+Implement a CSP algorithm to generate a valid timetable.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+const int N = 5;
+string course[N] = {"AI", "CN", "DBMS", "OS", "ML"};
+string faculty[N] = {"A", "B", "A", "C", "B"};
+int groupNo[N] = {1, 1, 2, 2, 3};
+
+int assignedSlot[N], assignedRoom[N];
+bool roomUsed[4][3] = {};
+
+bool isSafe(int c, int slot, int room) {
+    if (roomUsed[slot][room]) return false;
+
+    for (int i = 0; i < c; i++) {
+        if (assignedSlot[i] == slot &&
+            (faculty[i] == faculty[c] || groupNo[i] == groupNo[c]))
+            return false;
+    }
+    return true;
+}
+
+bool solve(int c) {
+    if (c == N) return true;
+
+    for (int slot = 0; slot < 4; slot++) {
+        for (int room = 0; room < 3; room++) {
+            if (isSafe(c, slot, room)) {
+                assignedSlot[c] = slot;
+                assignedRoom[c] = room;
+                roomUsed[slot][room] = true;
+
+                if (solve(c + 1)) return true;
+
+                roomUsed[slot][room] = false;
+                assignedSlot[c] = assignedRoom[c] = -1;
+            }
+        }
+    }
+    return false;
+}
+
+int main() {
+    fill(assignedSlot, assignedSlot + N, -1);
+    fill(assignedRoom, assignedRoom + N, -1);
+
+    if (!solve(0)) {
+        cout << "No valid timetable found.\n";
+        return 0;
+    }
+
+    cout << "Valid College Timetable:\n";
+    for (int i = 0; i < N; i++) {
+        cout << course[i] << " | Faculty " << faculty[i]
+             << " | Group " << groupNo[i]
+             << " | Slot " << assignedSlot[i] + 1
+             << " | Classroom " << assignedRoom[i] + 1 << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+No input required. Course, faculty, student-group, time-slot and classroom details are predefined in the program.
+
+4. OUTPUT
+
+Valid College Timetable:
+AI | Faculty A | Group 1 | Slot 1 | Classroom 1
+CN | Faculty B | Group 1 | Slot 2 | Classroom 1
+DBMS | Faculty A | Group 2 | Slot 2 | Classroom 2
+OS | Faculty C | Group 2 | Slot 1 | Classroom 2
+ML | Faculty B | Group 3 | Slot 1 | Classroom 3

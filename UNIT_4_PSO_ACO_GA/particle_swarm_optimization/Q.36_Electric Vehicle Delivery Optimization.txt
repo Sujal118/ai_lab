@@ -1,0 +1,57 @@
+QUESTION 36
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+36   A logistics company operates 10 electric vehicles to deliver packages to 30 customers.
+Each vehicle has a limited battery capacity, and different routes consume different
+amounts of energy.
+Develop a PSO-based optimization system to minimize the total energy consumption of
+the delivery fleet.
+Requirements:
+• Represent each particle as a candidate delivery solution.
+• Define a fitness function based on total energy consumption.
+• Consider vehicle battery capacity and delivery constraints.
+• Implement pBest and gBest updates.
+• Identify the optimal delivery solution.
+• Compare energy consumption before and after optimization.
+Expected output: Energy-efficient delivery solution and total energy consumption.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int V=10,C=30,N=40,IT=250;mt19937 rng(36);uniform_real_distribution<double>U(0,1);
+    // Customer energy costs per vehicle are illustrative; each vehicle has an energy budget.
+    double e[C];for(int j=0;j<C;j++)e[j]=2+(j*7%9);
+    double cap[V];for(int i=0;i<V;i++)cap[i]=22;
+    auto fit=[&](vector<double>z){double load[V]={};for(int j=0;j<C;j++){int v=clamp((int)round(z[j]),0,V-1);load[v]+=e[j];}
+        double total=0,pen=0;for(int i=0;i<V;i++){total+=load[i];if(load[i]>cap[i])pen+=100*(load[i]-cap[i]);}return total+pen;};
+    vector<vector<double>>x(N,vector<double>(C)),v(N,vector<double>(C)),pb;vector<double>pf(N);
+    for(int i=0;i<N;i++){for(int j=0;j<C;j++)x[i][j]=V*U(rng);pb.push_back(x[i]);pf[i]=fit(x[i]);}
+    int b=min_element(pf.begin(),pf.end())-pf.begin();vector<double>gb=pb[b];double gf=pf[b];
+    double before=fit(vector<double>(C,0));
+    for(int t=0;t<IT;t++)for(int i=0;i<N;i++){for(int j=0;j<C;j++){v[i][j]=.65*v[i][j]+1.5*U(rng)*(pb[i][j]-x[i][j])+1.5*U(rng)*(gb[j]-x[i][j]);x[i][j]=clamp(x[i][j]+v[i][j],0.0,(double)V-1);}
+        double f=fit(x[i]);if(f<pf[i])pf[i]=f,pb[i]=x[i];if(f<gf)gf=f,gb=x[i];}
+    int count[V]={};for(double z:gb)count[clamp((int)round(z),0,V-1)]++;
+    cout<<"Customers assigned per vehicle: ";for(int i=0;i<V;i++)cout<<count[i]<<" ";cout<<"\nEnergy before optimization: "<<before<<"\nOptimized energy + capacity penalty fitness: "<<gf<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input. Illustrative energy requirements for 30 customer deliveries and a sample energy budget for each of 10 vehicles are defined in the program.
+
+
+4. OUTPUT
+
+Customers assigned per vehicle: 4 5 2 2 1 4 2 4 3 3 
+Energy before optimization: 15980
+Optimized energy + capacity penalty fitness: 180
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+A particle represents an assignment of 30 customers to 10 vehicles. The fitness function adds the energy requirement of assigned deliveries and applies a large penalty when a vehicle exceeds its illustrative energy budget. PSO updates each particle using pBest and gBest, and the program reports the number of customers assigned to each vehicle and the best fitness. The energy values and capacities are sample assumptions. This simplified assignment does not calculate real road routes or fully model delivery sequencing.

@@ -1,0 +1,113 @@
+Q18_Airline Crew Assignment
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+Problem 6: Airline Crew Assignment
+An airline needs to assign pilots and cabin crew members to different flights. Each crew
+member has specific qualifications, availability and duty-hour restrictions.
+Develop and implement a CSP-based crew assignment system.
+Requirements:
+    • Define flights as variables.
+    • Define eligible crew combinations as domains.
+    • Ensure that crew members are qualified for assigned flights.
+    • Prevent assignment of the same crew member to overlapping flights.
+    • Satisfy crew availability and duty-hour constraints.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Option {
+    int pilot, cabin;
+};
+
+int flights;
+vector<vector<Option>> domainList;
+vector<pair<int, int>> flightTime;
+vector<Option> answer;
+
+bool overlaps(int a, int b) {
+    return max(flightTime[a].first, flightTime[b].first) <
+           min(flightTime[a].second, flightTime[b].second);
+}
+
+bool solve(int flight) {
+    if (flight == flights) return true;
+
+    for (Option option : domainList[flight]) {
+        bool valid = true;
+
+        for (int previous = 0; previous < flight; previous++) {
+            if (overlaps(flight, previous) &&
+                (option.pilot == answer[previous].pilot ||
+                 option.pilot == answer[previous].cabin ||
+                 option.cabin == answer[previous].pilot ||
+                 option.cabin == answer[previous].cabin)) {
+                valid = false;
+                break;
+            }
+        }
+
+        if (valid) {
+            answer[flight] = option;
+            if (solve(flight + 1)) return true;
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of flights: ";
+    cin >> flights;
+
+    domainList.resize(flights);
+    flightTime.resize(flights);
+    answer.resize(flights);
+
+    for (int i = 0; i < flights; i++) {
+        int options;
+        cout << "Enter start time, end time and number of eligible crew combinations for Flight "
+             << i + 1 << ": ";
+        cin >> flightTime[i].first >> flightTime[i].second >> options;
+
+        cout << "Enter PilotID and CabinCrewID for each eligible combination:\n";
+        for (int j = 0; j < options; j++) {
+            Option op;
+            cin >> op.pilot >> op.cabin;
+            domainList[i].push_back(op);
+        }
+    }
+
+    if (!solve(0)) {
+        cout << "No valid crew assignment found.\n";
+        return 0;
+    }
+
+    cout << "\nFlight Crew Assignment:\n";
+    for (int i = 0; i < flights; i++) {
+        cout << "Flight " << i + 1
+             << " -> Pilot " << answer[i].pilot
+             << ", Cabin Crew " << answer[i].cabin << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+2
+1 4 2
+101 201
+102 202
+3 6 2
+101 203
+103 202
+
+4. OUTPUT
+
+Flight Crew Assignment:
+Flight 1 -> Pilot 101, Cabin Crew 201
+Flight 2 -> Pilot 103, Cabin Crew 202
+
+Note: Each flight's domain contains only crew combinations already checked for qualification, availability and duty-hour limits. The program additionally prevents crew reuse on overlapping flights.

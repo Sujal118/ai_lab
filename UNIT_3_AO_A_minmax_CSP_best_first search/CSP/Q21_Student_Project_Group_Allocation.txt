@@ -1,0 +1,136 @@
+Q21_Student Project Group Allocation
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A university needs to form student project groups based on students' skills and project
+requirements.
+Each project requires specific skills, and students can participate in only one project.
+Develop a CSP-based project allocation system.
+Requirements:
+    • Define projects as variables.
+    • Define eligible student groups as domains.
+    • Ensure that every project receives the required skills.
+    • Ensure that no student is assigned to multiple projects.
+    • Generate a valid project allocation.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+int students, projects, skills, maxGroupSize;
+vector<string> studentName, projectName, skillName;
+vector<vector<int>> hasSkill, needsSkill, groups;
+vector<vector<int>> answer;
+
+bool groupCovers(const vector<int>& group, int project) {
+    vector<bool> covered(skills, false);
+
+    for (int student : group)
+        for (int s = 0; s < skills; s++)
+            if (hasSkill[student][s]) covered[s] = true;
+
+    for (int s = 0; s < skills; s++)
+        if (needsSkill[project][s] && !covered[s]) return false;
+
+    return true;
+}
+
+bool chooseGroup(int project, int nextStudent, vector<int>& current) {
+    if (!current.empty() && groupCovers(current, project)) {
+        answer[project] = current;
+        return true;
+    }
+
+    if ((int)current.size() == maxGroupSize) return false;
+
+    for (int s = nextStudent; s < students; s++) {
+        if (groups[s][0] == 0) {
+            current.push_back(s);
+            groups[s][0] = 1;
+
+            if (chooseGroup(project, s + 1, current))
+                return true;
+
+            groups[s][0] = 0;
+            current.pop_back();
+        }
+    }
+    return false;
+}
+
+bool solve(int project) {
+    if (project == projects) return true;
+
+    vector<int> current;
+    if (chooseGroup(project, 0, current)) {
+        if (solve(project + 1)) return true;
+
+        for (int student : answer[project])
+            groups[student][0] = 0;
+        answer[project].clear();
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of students, projects, skills and maximum group size: ";
+    cin >> students >> projects >> skills >> maxGroupSize;
+
+    studentName.resize(students);
+    projectName.resize(projects);
+    skillName.resize(skills);
+    hasSkill.assign(students, vector<int>(skills));
+    needsSkill.assign(projects, vector<int>(skills));
+    groups.assign(students, vector<int>(1, 0));
+    answer.resize(projects);
+
+    cout << "Enter skill names:\n";
+    for (auto &s : skillName) cin >> s;
+
+    cout << "For each student enter name followed by " << skills
+         << " skill flags (1=has skill, 0=does not):\n";
+    for (int i = 0; i < students; i++) {
+        cin >> studentName[i];
+        for (int s = 0; s < skills; s++) cin >> hasSkill[i][s];
+    }
+
+    cout << "For each project enter name followed by " << skills
+         << " required-skill flags:\n";
+    for (int p = 0; p < projects; p++) {
+        cin >> projectName[p];
+        for (int s = 0; s < skills; s++) cin >> needsSkill[p][s];
+    }
+
+    if (!solve(0)) {
+        cout << "No valid project group allocation found.\n";
+        return 0;
+    }
+
+    cout << "\nProject Group Allocation:\n";
+    for (int p = 0; p < projects; p++) {
+        cout << projectName[p] << ": ";
+        for (int student : answer[p])
+            cout << studentName[student] << " ";
+        cout << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+4 2 3 2
+AI Web Database
+Asha 1 1 0
+Ravi 1 0 1
+Neha 0 1 1
+Kiran 1 0 0
+ProjectA 1 1 0
+ProjectB 0 0 1
+
+4. OUTPUT
+
+Project Group Allocation:
+ProjectA: Asha
+ProjectB: Ravi

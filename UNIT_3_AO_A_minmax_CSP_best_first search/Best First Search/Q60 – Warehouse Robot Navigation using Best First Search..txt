@@ -1,0 +1,168 @@
+Q60. Warehouse Robot Navigation using Best First Search
+Problem statement: An autonomous robot must transport a package from a storage location to a dispatch station while avoiding obstacles.
+
+A warehouse is represented as a 6 × 6 grid:
+- 0 = Free cell
+- 1 = Obstacle
+- S = Starting position
+- G = Goal position
+- Robot can move up, down, left and right.
+Implement Best First Search to find a path from S to G.
+
+
+
+
+
+#include <iostream>
+#include <vector>
+#include <queue>
+#include <algorithm>
+#include <cmath>
+using namespace std;
+
+const int N = 6;
+
+struct Node {
+    int x, y, h;
+
+    bool operator>(const Node& other) const {
+        return h > other.h;
+    }
+};
+
+// Manhattan distance heuristic
+int heuristic(int x, int y, int gx, int gy) {
+    return abs(x - gx) + abs(y - gy);
+}
+
+int main() {
+    char grid[N][N];
+
+    cout << "Enter 6x6 grid (0, 1, S, G):\n";
+
+    int sx, sy, gx, gy;
+
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < N; j++) {
+            cin >> grid[i][j];
+
+            if (grid[i][j] == 'S') {
+                sx = i;
+                sy = j;
+            }
+
+            if (grid[i][j] == 'G') {
+                gx = i;
+                gy = j;
+            }
+        }
+    }
+
+    priority_queue<Node, vector<Node>, greater<Node>> open;
+
+    bool visited[N][N] = {};
+    pair<int, int> parent[N][N];
+
+    int dx[] = {-1, 1, 0, 0};
+    int dy[] = {0, 0, -1, 1};
+
+    open.push({sx, sy, heuristic(sx, sy, gx, gy)});
+    visited[sx][sy] = true;
+
+    bool found = false;
+
+    while (!open.empty()) {
+        Node current = open.top();
+        open.pop();
+
+        cout << "Visiting: (" << current.x
+             << ", " << current.y << ")\n";
+
+        if (current.x == gx && current.y == gy) {
+            found = true;
+            break;
+        }
+
+        for (int i = 0; i < 4; i++) {
+            int nx = current.x + dx[i];
+            int ny = current.y + dy[i];
+
+            if (nx >= 0 && nx < N &&
+                ny >= 0 && ny < N &&
+                grid[nx][ny] != '1' &&
+                !visited[nx][ny]) {
+
+                visited[nx][ny] = true;
+                parent[nx][ny] = {current.x, current.y};
+
+                open.push({
+                    nx, ny,
+                    heuristic(nx, ny, gx, gy)
+                });
+            }
+        }
+    }
+
+    if (!found) {
+        cout << "\nNo path found!\n";
+        return 0;
+    }
+
+    vector<pair<int, int>> path;
+
+    int x = gx, y = gy;
+
+    while (x != sx || y != sy) {
+        path.push_back({x, y});
+
+        auto p = parent[x][y];
+        x = p.first;
+        y = p.second;
+    }
+
+    path.push_back({sx, sy});
+    reverse(path.begin(), path.end());
+
+    cout << "\nRobot Path:\n";
+
+    for (auto p : path) {
+        cout << "(" << p.first << ", " << p.second << ") ";
+    }
+
+    cout << "\n\nGrid with Path:\n";
+
+    for (auto p : path) {
+        if (grid[p.first][p.second] != 'S' &&
+            grid[p.first][p.second] != 'G') {
+            grid[p.first][p.second] = '*';
+        }
+    }
+
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < N; j++) {
+            cout << grid[i][j] << " ";
+        }
+        cout << endl;
+    }
+
+    return 0;
+}
+
+
+
+
+input
+
+S 0 0 1 0 0
+1 1 0 1 0 1
+0 0 0 0 0 0
+0 1 1 1 1 0
+0 0 0 0 0 0
+1 1 1 1 1 G
+
+output
+
+Robot Path:
+(0, 0) (0, 1) (0, 2) (1, 2)
+(2, 2) (2, 3) (2, 4) (2, 5)
+(3, 5) (4, 5) (5, 5)

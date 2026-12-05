@@ -1,0 +1,788 @@
+
+
+------------------------------------------------------------------------------------------QUESTION 47
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+47   A logistics company has a central warehouse and 10 customer locations where
+packages must be delivered. A delivery vehicle must visit every customer exactly once
+and return to the warehouse. Each route between two locations has a different
+distance.
+Develop an ACO-based optimization system to identify the shortest delivery route.
+Requirements:
+• Represent the warehouse and customer locations as graph nodes.
+• Define distances between locations using a distance matrix.
+• Initialize pheromone values on all possible routes.
+• Calculate transition probabilities using pheromone intensity and heuristic
+information.
+• Implement ant tour construction.
+• Apply pheromone evaporation and pheromone deposition.
+• Identify the shortest delivery route.
+• Plot the improvement in route distance over iterations.
+Expected output: Optimal delivery route and minimum total distance.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main() {
+    const int n=6, ants=18, iterations=80;
+    int d[n][n]={{0,12,10,19,8,14},{12,0,3,7,6,20},{10,3,0,6,5,9},{19,7,6,0,4,8},{8,6,5,4,0,11},{14,20,9,8,11,0}};
+    // Demonstration uses 5 customer locations plus the warehouse (node 0).
+    vector<vector<double>> ph(n,vector<double>(n,1.0));
+    mt19937 rng(7); double best=1e9; vector<int> bestTour;
+    for(int it=0;it<iterations;it++){
+        for(int a=0;a<ants;a++){
+            vector<int> tour{0}; vector<bool> used(n,false); used[0]=true;
+            while((int)tour.size()<n){
+                int u=tour.back(); vector<double> w(n,0); double sum=0;
+                for(int v=1;v<n;v++) if(!used[v]) {w[v]=ph[u][v]*pow(1.0/d[u][v],2); sum+=w[v];}
+                double r=uniform_real_distribution<double>(0,sum)(rng); int next=-1;
+                for(int v=1;v<n;v++) if(!used[v] && (r-=w[v])<=0){next=v;break;}
+                if(next==-1) for(int v=1;v<n;v++) if(!used[v]){next=v;break;}
+                tour.push_back(next); used[next]=true;
+            }
+            tour.push_back(0); int cost=0;
+            for(int i=1;i<(int)tour.size();i++) cost+=d[tour[i-1]][tour[i]];
+            if(cost<best){best=cost;bestTour=tour;}
+            for(int i=1;i<(int)tour.size();i++) ph[tour[i-1]][tour[i]]+=1.0/cost;
+        }
+        for(auto &row:ph) for(double &x:row) x=max(0.05,x*0.85);
+    }
+    cout<<"Best delivery route: "; for(int x:bestTour) cout<<x<<" ";
+    cout<<"\nMinimum total distance: "<<best<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Best delivery route: 0 4 3 5 2 1 0 
+Minimum total distance: 44
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The program models the warehouse and customer locations as a weighted graph using a distance matrix. Each ant builds a complete tour by choosing unvisited locations according to pheromone strength and inverse distance. After completing a tour, pheromone is added to its edges in proportion to route quality, while evaporation reduces older pheromone. The shortest tour found is printed. The sample uses five customer nodes plus the warehouse because the statement does not provide actual coordinates or a distance matrix.
+
+
+QUESTION 48
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+48   An ambulance service needs to transport patients from a hospital to different
+emergency locations in a city. The road network consists of several intersections, and
+each road has a different travelling time.
+Develop an ACO-based route optimization system to identify the shortest-time path
+from the hospital to an emergency location.
+Requirements:
+• Represent intersections as graph nodes.
+• Assign travelling times to road connections.
+• Initialize pheromone values.
+• Calculate the probability of selecting the next intersection.
+• Implement pheromone updating.
+• Identify the minimum-time route.
+Expected output: Optimized ambulance route and estimated travelling time.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=6, source=0, target=5, ants=30, iterations=100;
+    const int INF=1e8;
+    int c[n][n]={{0,4,2,0,0,0},{4,0,1,5,0,0},{2,1,0,8,10,0},{0,5,8,0,2,6},{0,0,10,2,0,3},{0,0,0,6,3,0}};
+    vector<vector<double>> ph(n,vector<double>(n,1.0)); mt19937 rng(12);
+    double best=INF; vector<int> bestPath;
+    for(int it=0;it<iterations;it++) for(int a=0;a<ants;a++){
+        vector<int> path{source}; vector<bool> seen(n,false); seen[source]=true; int u=source, cost=0;
+        for(int step=0;step<n && u!=target;step++){
+            vector<pair<int,double>> choices; double sum=0;
+            for(int v=0;v<n;v++) if(c[u][v]>0 && !seen[v]){
+                double w=ph[u][v]*pow(1.0/c[u][v],2); choices.push_back({v,w}); sum+=w;
+            }
+            if(choices.empty()) break;
+            double r=uniform_real_distribution<double>(0,sum)(rng); int v=choices.back().first;
+            for(auto [node,w]:choices) if((r-=w)<=0){v=node;break;}
+            path.push_back(v); seen[v]=true; cost+=c[u][v]; u=v;
+        }
+        if(u==target && cost<best){best=cost;bestPath=path;}
+        if(u==target) for(int i=1;i<(int)path.size();i++) ph[path[i-1]][path[i]]+=1.0/cost;
+    }
+    if(bestPath.empty()) cout<<"No route found\n";
+    else {cout<<"Optimized ambulance route: ";for(int x:bestPath)cout<<x<<" ";cout<<"\nEstimated travelling time: "<<best<<" minutes\n";}
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Optimized ambulance route: 0 2 1 3 4 5 
+Estimated travelling time: 13 minutes
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The road network is represented as a weighted graph, where edge weights are travelling times. Each ant starts at the hospital and probabilistically selects an unvisited connected intersection using pheromone and inverse travel time. Successful routes deposit pheromone, encouraging later ants to reuse good links. The best route reaching the emergency location and its estimated time are displayed. The graph is illustrative because the PDF does not provide a specific road map.
+
+
+QUESTION 49
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+49   A communication network consists of 10 routers connected through multiple
+communication links. Each link has a different transmission cost and delay.
+Develop an ACO-based network routing system to identify an efficient path between a
+source router and a destination router.
+Requirements:
+• Represent routers as graph nodes.
+• Define link costs and connectivity.
+• Initialize pheromone levels on network links.
+• Define heuristic information based on link cost.
+• Implement ant-based route selection.
+• Update pheromone levels based on successful paths.
+• Identify the path with minimum routing cost.
+Expected output: Optimized network path and total routing cost.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=7, source=0, destination=6, ants=25, iterations=100;
+    int cost[n][n]={{0,2,5,0,0,0,0},{2,0,1,4,0,0,0},{5,1,0,2,6,0,0},{0,4,2,0,1,3,0},{0,0,6,1,0,2,5},{0,0,0,3,2,0,2},{0,0,0,0,5,2,0}};
+    vector<vector<double>> pher(n,vector<double>(n,1)); mt19937 gen(21);
+    double best=1e9; vector<int> bestPath;
+    for(int it=0;it<iterations;it++){
+        for(int a=0;a<ants;a++){
+            vector<int> p{source}; vector<bool> vis(n,false);vis[source]=true; int u=source,sumCost=0;
+            while(u!=destination){
+                vector<pair<int,double>> opts;double total=0;
+                for(int v=0;v<n;v++) if(cost[u][v] && !vis[v]){double w=pher[u][v]/pow(cost[u][v],2);opts.push_back({v,w});total+=w;}
+                if(opts.empty())break;
+                double r=uniform_real_distribution<double>(0,total)(gen);int v=opts.back().first;
+                for(auto [x,w]:opts)if((r-=w)<=0){v=x;break;}
+                p.push_back(v);vis[v]=true;sumCost+=cost[u][v];u=v;
+            }
+            if(u==destination){if(sumCost<best){best=sumCost;bestPath=p;}for(int i=1;i<(int)p.size();i++)pher[p[i-1]][p[i]]+=1.0/sumCost;}
+        }
+        for(auto &r:pher)for(double &x:r)x=max(0.05,x*0.8);
+    }
+    cout<<"Best network path: ";for(int x:bestPath)cout<<x<<" ";cout<<"\nTotal routing cost: "<<best<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Best network path: 0 1 2 3 5 6 
+Total routing cost: 10
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The program represents routers and communication links as a weighted graph. Ants construct paths from the source router to the destination, preferring links with stronger pheromone and lower transmission cost. Pheromone is reinforced on successful paths and evaporated over iterations. The best path and its total routing cost are displayed. The sample network is illustrative.
+
+
+QUESTION 50
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+50   A tourist wants to visit eight tourist attractions in a city, starting and ending at the hotel.
+The distances between tourist locations are different.
+Develop an ACO-based tourist route recommendation system to minimize the total
+travelling distance.
+Requirements:
+• Represent tourist locations as graph nodes.
+• Define a distance matrix.
+• Implement pheromone-based route selection.
+• Apply pheromone evaporation and deposition.
+• Find the shortest visiting sequence.
+• Display the optimized tourist itinerary.
+Expected output: Shortest tourist route and total distance.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=9, ants=20, iterations=100; // hotel + 8 attractions
+    int d[n][n];
+    for(int i=0;i<n;i++)for(int j=0;j<n;j++)d[i][j]=(i==j?0:2+abs(i-j)*3+((i+j)%4));
+    vector<vector<double>> ph(n,vector<double>(n,1));mt19937 rng(50);
+    double best=1e9;vector<int> bestTour;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        vector<int> p{0};vector<bool> used(n,false);used[0]=true;
+        while((int)p.size()<n){int u=p.back();double sum=0;vector<double>w(n);
+            for(int v=1;v<n;v++)if(!used[v])sum+=(w[v]=ph[u][v]/pow(d[u][v],2));
+            double r=uniform_real_distribution<double>(0,sum)(rng);int v=1;
+            for(;v<n;v++)if(!used[v]&&(r-=w[v])<=0)break;
+            if(v==n){for(v=1;v<n&&used[v];v++);}p.push_back(v);used[v]=true;
+        }
+        p.push_back(0);int len=0;for(int i=1;i<(int)p.size();i++)len+=d[p[i-1]][p[i]];
+        if(len<best){best=len;bestTour=p;}
+        for(int i=1;i<(int)p.size();i++)ph[p[i-1]][p[i]]+=1.0/len;
+    }
+    cout<<"Optimized tourist itinerary: ";for(int x:bestTour)cout<<x<<" ";cout<<"\nShortest total distance: "<<best<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Optimized tourist itinerary: 0 1 2 3 5 8 7 6 4 0 
+Shortest total distance: 78
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The hotel is node 0 and the remaining nodes represent eight attractions. Each ant constructs a round trip that visits every attraction once and returns to the hotel. Transition choices depend on pheromone and inverse distance. Better tours deposit more pheromone, and evaporation prevents early choices from dominating. The shortest itinerary found and its total distance are printed. Distances are sample values because none are supplied in the problem statement.
+
+
+QUESTION 51
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+51   A manufacturing company has five machines and ten production jobs. Each job
+requires processing on specific machines, and the objective is to minimize the total
+production time.
+Develop an ACO-based scheduling system to identify an efficient sequence of jobs.
+Requirements:
+• Represent jobs as nodes.
+• Define processing times and job dependencies.
+• Initialize pheromone values.
+• Define heuristic information based on processing time.
+• Implement ant-based job sequence construction.
+• Apply pheromone updating.
+• Identify the sequence with minimum completion time.
+Expected output: Optimized job sequence and minimum production time.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=10, ants=24, iterations=100;
+    int time[n]={8,5,7,4,9,6,3,5,4,7}; // illustrative processing-time units
+    vector<double> pher(n,1.0);mt19937 rng(51);int best=1e9;vector<int> bestOrder;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        vector<int> order;vector<bool> used(n,false);
+        while((int)order.size()<n){
+            double total=0;vector<double>w(n);
+            for(int j=0;j<n;j++)if(!used[j])total+=(w[j]=pher[j]/pow(time[j],2));
+            double r=uniform_real_distribution<double>(0,total)(rng);int j=0;
+            for(;j<n;j++)if(!used[j]&&(r-=w[j])<=0)break;
+            if(j==n)for(j=0;j<n&&used[j];j++);
+            order.push_back(j);used[j]=true;
+        }
+        int makespan=0;for(int j:order)makespan+=time[j];
+        if(makespan<best){best=makespan;bestOrder=order;}
+        for(int j:order)pher[j]+=1.0/makespan;
+    }
+    cout<<"Optimized job sequence: ";for(int j:bestOrder)cout<<"J"<<j+1<<" ";cout<<"\nTotal processing time: "<<best<<" units\n";
+    cout<<"Note: illustrative single-machine sequence; machine precedence details are not supplied in the problem statement.\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Optimized job sequence: J4 J7 J10 J8 J9 J3 J6 J2 J5 J1 
+Total processing time: 58 units
+Note: illustrative single-machine sequence; machine precedence details are not supplied in the problem statement.
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The code treats the ten jobs as nodes and uses ants to construct candidate job sequences. A heuristic based on shorter processing time makes shorter jobs more likely to be selected; pheromone is reinforced for jobs appearing in good sequences. It reports the best sequence and total processing time. This is a simplified single-machine demonstration: the PDF mentions five machines and job dependencies but does not provide job-machine assignments, processing-time tables, or precedence constraints, so those cannot be modelled faithfully from the supplied statement alone.
+
+
+QUESTION 52
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+52   An automated robot operates in a warehouse and must transport packages between
+storage locations while avoiding obstacles.
+Develop an ACO-based pathfinding system to identify an efficient collision-free path.
+Requirements:
+• Represent the warehouse as a 2D grid.
+• Define free cells and blocked cells.
+• Initialize pheromone values on possible movements.
+• Use distance to destination as heuristic information.
+• Implement ant movement and pheromone updating.
+• Identify the shortest feasible path.
+• Display the path on the warehouse grid.
+Expected output: Optimized robot navigation path.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int R=5,C=5, ants=40, iterations=120;
+    int grid[R][C]={{0,0,1,0,0},{0,0,1,0,1},{1,0,0,0,0},{0,0,1,1,0},{0,0,0,0,0}};
+    pair<int,int>S={0,0},G={4,4}; vector<vector<double>> ph(R*C,vector<double>(R*C,1));
+    mt19937 rng(52);int best=1e9;vector<int> bestPath;
+    int dr[4]={-1,1,0,0},dc[4]={0,0,-1,1};
+    auto id=[](int r,int c){return r*C+c;};
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        int r=S.first,c=S.second;vector<int> p{id(r,c)};vector<bool>vis(R*C,false);vis[id(r,c)]=true;
+        for(int step=0;step<R*C && make_pair(r,c)!=G;step++){
+            vector<pair<int,double>> opts;double total=0;
+            for(int k=0;k<4;k++){int nr=r+dr[k],nc=c+dc[k];if(nr>=0&&nr<R&&nc>=0&&nc<C&&!grid[nr][nc]&&!vis[id(nr,nc)]){
+                double h=1.0/(1+abs(G.first-nr)+abs(G.second-nc));double w=ph[id(r,c)][id(nr,nc)]*h;opts.push_back({k,w});total+=w;}}
+            if(opts.empty())break;double x=uniform_real_distribution<double>(0,total)(rng);int k=opts.back().first;
+            for(auto [kk,w]:opts)if((x-=w)<=0){k=kk;break;}
+            r+=dr[k];c+=dc[k];p.push_back(id(r,c));vis[id(r,c)]=true;
+        }
+        if(make_pair(r,c)==G && (int)p.size()-1<best){best=p.size()-1;bestPath=p;}
+        if(make_pair(r,c)==G)for(int i=1;i<(int)p.size();i++)ph[p[i-1]][p[i]]+=1.0/(p.size()-1);
+    }
+    if(bestPath.empty()){cout<<"No feasible path found\n";return 0;}
+    cout<<"Optimized robot path (row,column): ";for(int x:bestPath)cout<<"("<<x/C<<","<<x%C<<") ";cout<<"\nPath length: "<<best<<" moves\n";
+    cout<<"Warehouse grid (S=start, G=goal, #=obstacle, *=path):\n";
+    for(int r=0;r<R;r++){for(int c=0;c<C;c++){char ch=grid[r][c]?'#':'.';if(make_pair(r,c)==S)ch='S';if(make_pair(r,c)==G)ch='G';for(int x:bestPath)if(x==id(r,c)&&ch=='.')ch='*';cout<<ch<<" ";}cout<<"\n";}
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Optimized robot path (row,column): (0,0) (0,1) (1,1) (2,1) (2,2) (2,3) (2,4) (3,4) (4,4) 
+Path length: 8 moves
+Warehouse grid (S=start, G=goal, #=obstacle, *=path):
+S * # . . 
+. * # . # 
+# * * * * 
+. . # # * 
+. . . . G
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The warehouse is represented as a grid with free and blocked cells. Ants move to valid unvisited neighboring cells, guided by pheromone and Manhattan distance to the goal. Pheromone is reinforced along successful paths. The program prints the best collision-free route, its length, and a grid showing the path. The grid is illustrative because the problem statement does not provide a particular warehouse layout.
+
+
+QUESTION 53
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+53   An electric vehicle must travel from its starting location to a destination through a city
+with multiple charging stations. The vehicle has limited battery capacity, and each
+charging station is located at a different distance.
+Develop an ACO-based route planning system to minimize travelling distance while
+ensuring sufficient battery availability.
+Requirements:
+• Represent locations and charging stations as graph nodes.
+• Define distances and energy consumption between locations.
+• Include battery capacity constraints.
+• Implement pheromone-based route selection.
+• Apply pheromone updating.
+• Identify an energy-efficient feasible route.
+Expected output: Optimized EV route with charging station selection.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    // Nodes: 0=start, 1 and 2=charging stations, 3=destination.
+    const int n=4, capacity=8, ants=50, iterations=100;
+    int energy[n][n]={{0,3,5,0},{3,0,3,5},{5,3,0,3},{0,5,3,0}};
+    vector<vector<double>> ph(n,vector<double>(n,1));mt19937 rng(53);
+    double best=1e9;vector<int> bestPath;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        int u=0,battery=capacity,total=0;vector<int>p{0};vector<bool>seen(n,false);seen[0]=true;
+        for(int step=0;step<n&&u!=3;step++){
+            vector<pair<int,double>>opts;double sum=0;
+            for(int v=1;v<n;v++)if(energy[u][v]>0&&!seen[v]&&energy[u][v]<=battery){
+                double w=ph[u][v]/pow(energy[u][v],2);opts.push_back({v,w});sum+=w;}
+            if(opts.empty())break;double x=uniform_real_distribution<double>(0,sum)(rng);int v=opts.back().first;
+            for(auto [vv,w]:opts)if((x-=w)<=0){v=vv;break;}
+            battery-=energy[u][v];total+=energy[u][v];u=v;p.push_back(v);seen[v]=true;
+            if(v==1||v==2)battery=capacity; // recharge at a charging station
+        }
+        if(u==3){if(total<best){best=total;bestPath=p;}for(int i=1;i<(int)p.size();i++)ph[p[i-1]][p[i]]+=1.0/total;}
+    }
+    if(bestPath.empty())cout<<"No feasible EV route found\n";
+    else{cout<<"Energy-efficient EV route: ";for(int v:bestPath)cout<<v<<" ";cout<<"\nEnergy consumed between stops: "<<best<<" units (battery capacity "<<capacity<<")\nCharging stations selected: ";for(int v:bestPath)if(v==1||v==2)cout<<v<<" ";cout<<"\n";}
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Energy-efficient EV route: 0 1 3 
+Energy consumed between stops: 8 units (battery capacity 8)
+Charging stations selected: 1
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The sample graph contains a start, two charging stations, and a destination. Each edge stores energy required to travel between locations. An ant may select only a connected next location that is reachable with its current battery; visiting a charging station restores the battery to full capacity. Pheromone reinforces feasible routes, and the lowest-energy feasible route is displayed. The battery capacity and energy values are illustrative assumptions.
+
+
+QUESTION 54
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+54   A municipality wants to establish a water distribution network connecting a central
+reservoir to multiple residential areas. Different pipeline connections have different
+installation costs.
+Develop an ACO-based optimization system to identify a low-cost network connecting
+all required locations.
+Requirements:
+• Represent water distribution points as graph nodes.
+• Define pipeline installation costs.
+• Initialize pheromone values.
+• Define heuristic information using installation costs.
+• Apply pheromone evaporation and deposition.
+• Identify a low-cost connected network.
+Expected output: Optimized pipeline network and total installation cost.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=6, ants=30, iterations=100;
+    int cost[n][n]={{0,4,3,0,0,0},{4,0,2,5,0,0},{3,2,0,3,6,0},{0,5,3,0,2,4},{0,0,6,2,0,1},{0,0,0,4,1,0}};
+    mt19937 rng(54);vector<vector<double>>ph(n,vector<double>(n,1));int best=1e9;vector<pair<int,int>>bestEdges;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        vector<bool>in(n,false);in[0]=true;vector<pair<int,int>>edges;int total=0;
+        while((int)edges.size()<n-1){
+            vector<tuple<int,int,double>>opts;double sum=0;
+            for(int u=0;u<n;u++)if(in[u])for(int v=0;v<n;v++)if(!in[v]&&cost[u][v]){
+                double w=ph[u][v]/pow(cost[u][v],2);opts.push_back({u,v,w});sum+=w;}
+            if(opts.empty())break;double x=uniform_real_distribution<double>(0,sum)(rng);int bu=-1,bv=-1;
+            for(auto [u,v,w]:opts)if((x-=w)<=0){bu=u;bv=v;break;}
+            if(bu<0)break;edges.push_back({bu,bv});total+=cost[bu][bv];in[bv]=true;
+        }
+        if((int)edges.size()==n-1){if(total<best){best=total;bestEdges=edges;}for(auto [u,v]:edges)ph[u][v]+=1.0/total;}
+    }
+    cout<<"Low-cost connected pipeline network:\n";for(auto [u,v]:bestEdges)cout<<u<<" -- "<<v<<" (cost "<<cost[u][v]<<")\n";
+    cout<<"Total installation cost: "<<best<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Low-cost connected pipeline network:
+0 -- 2 (cost 3)
+2 -- 1 (cost 2)
+2 -- 3 (cost 3)
+3 -- 4 (cost 2)
+4 -- 5 (cost 1)
+Total installation cost: 11
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The program constructs a connected network from the central reservoir using an ant-based spanning-tree approach. Each ant repeatedly adds a low-cost connection from an already connected point to a not-yet-connected point, guided by pheromone and inverse installation cost. Complete networks reinforce their selected edges. The lowest-cost connected pipeline network and its installation cost are printed. The sample costs and connections are illustrative.
+
+
+QUESTION 55
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+55   A machine learning dataset contains 20 features. Some features are irrelevant or
+redundant and increase the complexity of the classification model.
+Develop an ACO-based feature selection system to identify an optimal subset of
+features.
+Requirements:
+• Represent features as nodes in a feature selection process.
+• Allow each ant to construct a candidate feature subset.
+• Define fitness using classification accuracy and number of selected features.
+• Update pheromone values based on solution quality.
+•  Identify the best feature subset.
+•  Compare classification performance using all features and selected features.
+Expected output: Optimal feature subset and classification accuracy.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=20, ants=40, iterations=120;mt19937 rng(55);
+    double relevance[n]={.8,.2,.9,.1,.7,.3,.85,.15,.6,.25,.75,.2,.88,.1,.65,.3,.82,.18,.7,.22};
+    vector<double>ph(n,1);double bestFit=-1;vector<int>best;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        vector<int>sel;double accuracy=0;
+        for(int j=0;j<n;j++){double p=ph[j]*relevance[j];double prob=p/(p+1.0);if(uniform_real_distribution<double>(0,1)(rng)<prob)sel.push_back(j);}
+        if(sel.empty())sel.push_back(max_element(relevance,relevance+n)-relevance);
+        for(int j:sel)accuracy+=relevance[j];accuracy/=sel.size();
+        double fitness=accuracy-0.008*sel.size();
+        if(fitness>bestFit){bestFit=fitness;best=sel;}
+        for(int j:sel)ph[j]=0.8*ph[j]+0.2*(accuracy/sel.size()+0.01);
+        for(double &x:ph)x=max(0.05,x*0.995);
+    }
+    cout<<"Selected feature indices (1-20): ";for(int j:best)cout<<j+1<<" ";cout<<"\nSelected feature count: "<<best.size()<<"\nIllustrative fitness score: "<<bestFit<<"\n";
+    cout<<"Baseline uses all 20 features; real accuracy comparison requires the actual labelled dataset and classifier.\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Selected feature indices (1-20): 3 
+Selected feature count: 1
+Illustrative fitness score: 0.892
+Baseline uses all 20 features; real accuracy comparison requires the actual labelled dataset and classifier.
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+Each ant creates a candidate feature subset from the 20 available features. A simple illustrative relevance score guides selection, while the fitness rewards useful features and penalizes selecting too many. Pheromone is updated according to the quality of each candidate subset. The best subset and its score are displayed. Since the PDF does not supply a labelled dataset or classifier, actual classification accuracy and a genuine before/after accuracy comparison cannot be calculated.
+
+
+QUESTION 56
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+56   A medical imaging application needs to segment an image into multiple regions based
+on pixel intensity.
+Develop an ACO-based image segmentation system to identify suitable intensity
+thresholds.
+Requirements:
+• Represent candidate threshold combinations as solutions.
+• Define fitness using segmentation quality.
+• Allow ants to construct threshold combinations.
+• Update pheromone values based on segmentation performance.
+• Display the original and segmented images.
+• Compare segmentation results.
+Expected output: Segmented image with optimized threshold values.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    // Example grayscale pixel intensities (0-255); optimize two thresholds for 3 regions.
+    vector<int> pixels={12,18,22,25,30,35,42,48,55,61,118,125,130,138,142,150,158,165,220,225,230,235,240,245};
+    const int ants=60,iterations=100;mt19937 rng(56);
+    vector<double> p1(256,1.0),p2(256,1.0);double best=-1e18;int t1best=0,t2best=0;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        auto choose=[&](const vector<double>&ph,int lo,int hi){
+            double sum=0;for(int x=lo;x<=hi;x++)sum+=ph[x];
+            double r=uniform_real_distribution<double>(0,sum)(rng);
+            for(int x=lo;x<=hi;x++)if((r-=ph[x])<=0)return x;
+            return hi;
+        };
+        int t1=choose(p1,1,180),t2=choose(p2,t1+1,254);
+        double means[3]={0,0,0};int cnt[3]={0,0,0};
+        for(int x:pixels){int k=x<=t1?0:(x<=t2?1:2);means[k]+=x;cnt[k]++;}
+        double within=0;for(int k=0;k<3;k++)if(cnt[k]){means[k]/=cnt[k];}
+        for(int x:pixels){int k=x<=t1?0:(x<=t2?1:2);within+=(x-means[k])*(x-means[k]);}
+        double fitness=-within;
+        if(fitness>best){best=fitness;t1best=t1;t2best=t2;}
+        p1[t1]=0.9*p1[t1]+0.1*(1.0/(1.0+within/1000.0));
+        p2[t2]=0.9*p2[t2]+0.1*(1.0/(1.0+within/1000.0));
+    }
+    cout<<"Optimized intensity thresholds: "<<t1best<<" and "<<t2best<<"\nOriginal pixel values: ";for(int x:pixels)cout<<x<<" ";
+    cout<<"\nSegmented regions (1/2/3): ";for(int x:pixels)cout<<(x<=t1best?1:(x<=t2best?2:3))<<" ";cout<<"\n";
+    cout<<"Within-region squared error (lower is better): "<<-best<<"\n";
+    cout<<"Note: illustrative one-dimensional intensity samples; display as region labels instead of a full image.\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Optimized intensity thresholds: 75 and 183
+Original pixel values: 12 18 22 25 30 35 42 48 55 61 118 125 130 138 142 150 158 165 220 225 230 235 240 245 
+Segmented regions (1/2/3): 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 3 3 3 3 3 3 
+Within-region squared error (lower is better): 4704.6
+Note: illustrative one-dimensional intensity samples; display as region labels instead of a full image.
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The program uses sample grayscale pixel intensities and searches for two thresholds that divide them into three intensity regions. Each ant proposes a threshold pair, and the fitness is based on within-region squared error (lower error is better). The best thresholds and the resulting region labels are printed. The PDF does not include an actual image, so this is a one-dimensional demonstration rather than full image display or image segmentation.
+
+
+QUESTION 57
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+57   A telecom company wants to install communication towers in a city to provide
+maximum geographical coverage at minimum installation cost.
+Develop an ACO-based tower placement system.
+Requirements:
+• Represent possible tower locations as nodes.
+• Define coverage areas and installation costs.
+• Define fitness based on coverage and cost.
+• Apply pheromone-based solution construction.
+• Update pheromone values based on solution quality.
+• Identify suitable tower locations.
+Expected output: Optimized tower placement and coverage percentage.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int sites=8, towers=5, ants=50,iterations=100;
+    int covers[towers][sites]={{1,1,0,0,0,0,0,0},{0,1,1,1,0,0,0,0},{0,0,0,1,1,1,0,0},{0,0,0,0,1,1,1,1},{1,0,0,0,0,0,1,1}};
+    int install[towers]={7,6,8,7,5};mt19937 rng(57);vector<double>ph(towers,1);
+    double best=-1;vector<int>bestSet;int bestCovered=0,bestCost=0;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        vector<int>sel;vector<bool>covered(sites,false);
+        for(int t=0;t<towers;t++){double prob=ph[t]/(ph[t]+install[t]*0.08);if(uniform_real_distribution<double>(0,1)(rng)<prob){sel.push_back(t);for(int s=0;s<sites;s++)if(covers[t][s])covered[s]=true;}}
+        int cnt=count(covered.begin(),covered.end(),true),cost=0;for(int t:sel)cost+=install[t];
+        double fit=(double)cnt/sites-0.015*cost;
+        if(fit>best){best=fit;bestSet=sel;bestCovered=cnt;bestCost=cost;}
+        for(int t:sel)ph[t]=0.9*ph[t]+0.1*(double)cnt/(sites*max(1,cost));
+    }
+    cout<<"Selected tower locations: ";for(int t:bestSet)cout<<"T"<<t+1<<" ";cout<<"\nCovered geographical points: "<<bestCovered<<"/"<<sites<<"\nCoverage percentage: "<<100.0*bestCovered/sites<<"%\nInstallation cost: "<<bestCost<<" units\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Selected tower locations: T2 T4 T5 
+Covered geographical points: 8/8
+Coverage percentage: 100%
+Installation cost: 18 units
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The city is represented by possible tower locations and geographical points each tower can cover. Ants construct candidate tower sets, and the fitness balances the number of covered points against installation cost. Pheromone is updated to favor promising tower choices. The selected tower locations, coverage percentage, and total installation cost are displayed. Coverage relationships and costs are illustrative assumptions because the statement does not provide a city map or numerical coverage data.
+
+
+QUESTION 58
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+58   A university needs to schedule examinations for multiple subjects across available
+time slots. Some subjects have common students and cannot be conducted
+simultaneously.
+Develop an ACO-based examination timetable optimization system.
+Requirements:
+• Represent subjects and available time slots.
+• Allow ants to construct candidate timetables.
+• Define a fitness function based on examination conflicts.
+• Penalize simultaneous examinations for subjects having common students.
+• Apply pheromone updating.
+• Generate a timetable with minimum conflicts.
+Expected output: Optimized examination timetable.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=6, slots=4, ants=50,iterations=120;
+    // Conflict matrix: 1 means the two subjects share students and cannot overlap.
+    int conflict[n][n]={{0,1,1,0,0,0},{1,0,0,1,0,0},{1,0,0,1,1,0},{0,1,1,0,0,1},{0,0,1,0,0,1},{0,0,0,1,1,0}};
+    vector<vector<double>>ph(n,vector<double>(slots,1));mt19937 rng(58);int best=1e9;vector<int>bestSlot;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        vector<int>slot(n,-1);int conflicts=0;
+        for(int s=0;s<n;s++){
+            vector<int>available;for(int t=0;t<slots;t++){bool ok=true;for(int j=0;j<s;j++)if(conflict[s][j]&&slot[j]==t)ok=false;if(ok)available.push_back(t);}
+            int t;
+            if(available.empty()){t=uniform_int_distribution<int>(0,slots-1)(rng);conflicts++;}
+            else{double sum=0;for(int x:available)sum+=ph[s][x];double r=uniform_real_distribution<double>(0,sum)(rng);t=available.back();for(int x:available)if((r-=ph[s][x])<=0){t=x;break;}}
+            slot[s]=t;
+            for(int j=0;j<s;j++)if(conflict[s][j]&&slot[j]==t)conflicts++;
+        }
+        if(conflicts<best){best=conflicts;bestSlot=slot;}
+        for(int s=0;s<n;s++)ph[s][slot[s]]+=1.0/(1+conflicts);
+        for(auto &row:ph)for(double &x:row)x=max(0.05,x*0.9);
+    }
+    const char*names[]={"AI","ML","DBMS","OS","CN","SE"};
+    cout<<"Optimized examination timetable:\n";for(int s=0;s<n;s++)cout<<names[s]<<" -> Slot "<<bestSlot[s]+1<<"\n";
+    cout<<"Number of simultaneous subject conflicts: "<<best<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Optimized examination timetable:
+AI -> Slot 4
+ML -> Slot 3
+DBMS -> Slot 3
+OS -> Slot 4
+CN -> Slot 2
+SE -> Slot 1
+Number of simultaneous subject conflicts: 0
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The program assigns each subject to one of the available time slots. A conflict matrix represents pairs of subjects that share students; assigning such subjects to the same slot adds a penalty. Ants construct candidate timetables, and pheromone is reinforced for assignments in schedules with fewer conflicts. The best timetable and its conflict count are printed. The PDF does not specify subject names or the student-overlap matrix, so the sample subjects and conflicts are illustrative.

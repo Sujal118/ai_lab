@@ -1,0 +1,59 @@
+QUESTION 50
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+50   A tourist wants to visit eight tourist attractions in a city, starting and ending at the hotel.
+The distances between tourist locations are different.
+Develop an ACO-based tourist route recommendation system to minimize the total
+travelling distance.
+Requirements:
+• Represent tourist locations as graph nodes.
+• Define a distance matrix.
+• Implement pheromone-based route selection.
+• Apply pheromone evaporation and deposition.
+• Find the shortest visiting sequence.
+• Display the optimized tourist itinerary.
+Expected output: Shortest tourist route and total distance.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=9, ants=20, iterations=100; // hotel + 8 attractions
+    int d[n][n];
+    for(int i=0;i<n;i++)for(int j=0;j<n;j++)d[i][j]=(i==j?0:2+abs(i-j)*3+((i+j)%4));
+    vector<vector<double>> ph(n,vector<double>(n,1));mt19937 rng(50);
+    double best=1e9;vector<int> bestTour;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        vector<int> p{0};vector<bool> used(n,false);used[0]=true;
+        while((int)p.size()<n){int u=p.back();double sum=0;vector<double>w(n);
+            for(int v=1;v<n;v++)if(!used[v])sum+=(w[v]=ph[u][v]/pow(d[u][v],2));
+            double r=uniform_real_distribution<double>(0,sum)(rng);int v=1;
+            for(;v<n;v++)if(!used[v]&&(r-=w[v])<=0)break;
+            if(v==n){for(v=1;v<n&&used[v];v++);}p.push_back(v);used[v]=true;
+        }
+        p.push_back(0);int len=0;for(int i=1;i<(int)p.size();i++)len+=d[p[i-1]][p[i]];
+        if(len<best){best=len;bestTour=p;}
+        for(int i=1;i<(int)p.size();i++)ph[p[i-1]][p[i]]+=1.0/len;
+    }
+    cout<<"Optimized tourist itinerary: ";for(int x:bestTour)cout<<x<<" ";cout<<"\nShortest total distance: "<<best<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Optimized tourist itinerary: 0 1 2 3 5 8 7 6 4 0 
+Shortest total distance: 78
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The hotel is node 0 and the remaining nodes represent eight attractions. Each ant constructs a round trip that visits every attraction once and returns to the hotel. Transition choices depend on pheromone and inverse distance. Better tours deposit more pheromone, and evaporation prevents early choices from dominating. The shortest itinerary found and its total distance are printed. Distances are sample values because none are supplied in the problem statement.

@@ -1,0 +1,58 @@
+QUESTION 55
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+55   A machine learning dataset contains 20 features. Some features are irrelevant or
+redundant and increase the complexity of the classification model.
+Develop an ACO-based feature selection system to identify an optimal subset of
+features.
+Requirements:
+• Represent features as nodes in a feature selection process.
+• Allow each ant to construct a candidate feature subset.
+• Define fitness using classification accuracy and number of selected features.
+• Update pheromone values based on solution quality.
+•  Identify the best feature subset.
+•  Compare classification performance using all features and selected features.
+Expected output: Optimal feature subset and classification accuracy.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=20, ants=40, iterations=120;mt19937 rng(55);
+    double relevance[n]={.8,.2,.9,.1,.7,.3,.85,.15,.6,.25,.75,.2,.88,.1,.65,.3,.82,.18,.7,.22};
+    vector<double>ph(n,1);double bestFit=-1;vector<int>best;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        vector<int>sel;double accuracy=0;
+        for(int j=0;j<n;j++){double p=ph[j]*relevance[j];double prob=p/(p+1.0);if(uniform_real_distribution<double>(0,1)(rng)<prob)sel.push_back(j);}
+        if(sel.empty())sel.push_back(max_element(relevance,relevance+n)-relevance);
+        for(int j:sel)accuracy+=relevance[j];accuracy/=sel.size();
+        double fitness=accuracy-0.008*sel.size();
+        if(fitness>bestFit){bestFit=fitness;best=sel;}
+        for(int j:sel)ph[j]=0.8*ph[j]+0.2*(accuracy/sel.size()+0.01);
+        for(double &x:ph)x=max(0.05,x*0.995);
+    }
+    cout<<"Selected feature indices (1-20): ";for(int j:best)cout<<j+1<<" ";cout<<"\nSelected feature count: "<<best.size()<<"\nIllustrative fitness score: "<<bestFit<<"\n";
+    cout<<"Baseline uses all 20 features; real accuracy comparison requires the actual labelled dataset and classifier.\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Selected feature indices (1-20): 3 
+Selected feature count: 1
+Illustrative fitness score: 0.892
+Baseline uses all 20 features; real accuracy comparison requires the actual labelled dataset and classifier.
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+Each ant creates a candidate feature subset from the 20 available features. A simple illustrative relevance score guides selection, while the fitness rewards useful features and penalizes selecting too many. Pheromone is updated according to the quality of each candidate subset. The best subset and its score are displayed. Since the PDF does not supply a labelled dataset or classifier, actual classification accuracy and a genuine before/after accuracy comparison cannot be calculated.

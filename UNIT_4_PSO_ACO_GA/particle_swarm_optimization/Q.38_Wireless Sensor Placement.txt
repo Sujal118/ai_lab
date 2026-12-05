@@ -1,0 +1,55 @@
+QUESTION 38
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+38   A wireless sensor network must monitor a geographical area using a limited number of
+sensors. Each sensor has a fixed sensing radius, and the objective is to maximize the
+geographical area covered by the sensors.
+Develop a PSO-based sensor placement system.
+Requirements:
+• Represent each particle as the coordinates of sensor nodes.
+• Initialize particle positions randomly.
+• Define fitness using percentage of area covered.
+• Implement pBest and gBest.
+• Apply boundary constraints to sensor positions.
+• Display the optimized sensor positions and coverage area.
+Expected output: Optimal sensor locations and maximum coverage percentage.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int S=5,N=35,D=2,IT=250;mt19937 rng(38);uniform_real_distribution<double>U(0,1);
+    // Place five sensors in a 10x10 area; coverage is estimated on a discrete grid.
+    auto coverage=[&](vector<double>x){int covered=0,total=0;for(int a=0;a<=10;a++)for(int b=0;b<=10;b++){total++;bool yes=false;for(int k=0;k<S;k++)if(hypot(a-x[2*k],b-x[2*k+1])<=3.0)yes=true;if(yes)covered++;}return 100.0*covered/total;};
+    vector<vector<double>>x(N,vector<double>(S*D)),v(N,vector<double>(S*D)),pb;vector<double>pf(N);
+    for(int i=0;i<N;i++){for(double &z:x[i])z=10*U(rng);pb.push_back(x[i]);pf[i]=coverage(x[i]);}
+    int b=max_element(pf.begin(),pf.end())-pf.begin();vector<double>gb=pb[b];double gf=pf[b];
+    for(int t=0;t<IT;t++)for(int i=0;i<N;i++){for(int j=0;j<S*D;j++){v[i][j]=.7*v[i][j]+1.5*U(rng)*(pb[i][j]-x[i][j])+1.5*U(rng)*(gb[j]-x[i][j]);x[i][j]=clamp(x[i][j]+v[i][j],0.0,10.0);}
+        double f=coverage(x[i]);if(f>pf[i])pf[i]=f,pb[i]=x[i];if(f>gf)gf=f,gb=x[i];}
+    cout<<fixed<<setprecision(2)<<"Optimized sensor coordinates (x,y):\n";for(int k=0;k<S;k++)cout<<"Sensor "<<k+1<<": ("<<gb[2*k]<<","<<gb[2*k+1]<<")\n";cout<<"Area coverage: "<<gf<<"%\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input. The sample area is a 10 x 10 grid with five sensors and a fixed illustrative sensing radius.
+
+
+4. OUTPUT
+
+Optimized sensor coordinates (x,y):
+Sensor 1: (2.45,8.45)
+Sensor 2: (5.27,2.42)
+Sensor 3: (10.00,2.11)
+Sensor 4: (7.46,7.52)
+Sensor 5: (1.59,2.52)
+Area coverage: 98.35%
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+Each particle contains the x and y coordinates of five sensors within a 10 by 10 area. Fitness is the percentage of sample grid points lying within at least one sensor's sensing radius. PSO updates sensor positions using pBest and gBest and clamps them to the area boundary. The program prints optimized coordinates and estimated coverage. The sensing radius and area are illustrative assumptions.

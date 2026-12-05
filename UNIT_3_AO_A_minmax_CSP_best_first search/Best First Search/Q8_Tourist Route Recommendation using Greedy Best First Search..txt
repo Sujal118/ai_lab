@@ -1,0 +1,139 @@
+Q8. Tourist Route Recommendation using Greedy Best First Search
+Problem statement: A tourist wants to visit a destination in a city from their hotel. The city contains multiple tourist locations connected by roads with different distances. Develop a route recommendation system using Greedy Best First Search (GBFS).
+
+
+
+
+#include <iostream>
+#include <vector>
+#include <queue>
+#include <map>
+#include <algorithm>
+using namespace std;
+
+struct Node {
+    string name;
+    int h;
+
+    bool operator>(const Node& other) const {
+        return h > other.h;
+    }
+};
+
+int main() {
+    int n, m;
+    cout << "Enter number of locations and roads: ";
+    cin >> n >> m;
+
+    map<string, vector<pair<string, int>>> graph;
+    map<string, int> heuristic;
+
+    cout << "Enter roads (location1 location2 distance):\n";
+    for (int i = 0; i < m; i++) {
+        string u, v;
+        int cost;
+        cin >> u >> v >> cost;
+
+        graph[u].push_back({v, cost});
+        graph[v].push_back({u, cost});
+    }
+
+    cout << "Enter heuristic value for each location:\n";
+    for (int i = 0; i < n; i++) {
+        string location;
+        int h;
+        cin >> location >> h;
+        heuristic[location] = h;
+    }
+
+    string start, goal;
+    cout << "Enter hotel and destination: ";
+    cin >> start >> goal;
+
+    priority_queue<Node, vector<Node>, greater<Node>> open;
+
+    map<string, bool> visited;
+    map<string, string> parent;
+
+    open.push({start, heuristic[start]});
+    visited[start] = true;
+
+    bool found = false;
+
+    while (!open.empty()) {
+        Node current = open.top();
+        open.pop();
+
+        cout << "Visiting: " << current.name << endl;
+
+        if (current.name == goal) {
+            found = true;
+            break;
+        }
+
+        for (auto neighbour : graph[current.name]) {
+            string next = neighbour.first;
+
+            if (!visited[next]) {
+                visited[next] = true;
+                parent[next] = current.name;
+
+                open.push({next, heuristic[next]});
+            }
+        }
+    }
+
+    if (!found) {
+        cout << "No route found!" << endl;
+        return 0;
+    }
+
+    vector<string> path;
+    string current = goal;
+
+    while (current != start) {
+        path.push_back(current);
+        current = parent[current];
+    }
+
+    path.push_back(start);
+    reverse(path.begin(), path.end());
+
+    cout << "\nRecommended Tourist Route:\n";
+    for (string location : path) {
+        cout << location << " ";
+    }
+
+    cout << endl;
+
+    return 0;
+}
+
+
+
+
+INPUT:
+
+5 6
+Hotel A 4
+Hotel B 2
+A C 3
+B C 6
+C Goal 4
+A Goal 8
+Hotel 7
+A 5
+B 6
+C 2
+Goal 0
+Hotel Goal
+
+output:
+
+Visiting: Hotel
+Visiting: A
+Visiting: C
+Visiting: Goal
+
+Recommended Tourist Route:
+Hotel A C Goal

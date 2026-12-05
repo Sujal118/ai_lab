@@ -1,0 +1,97 @@
+Q17_Map Coloring
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A government wants to color a map containing seven neighboring states using four
+colors: Red, Green, Blue and Yellow.
+No two adjacent states should have the same color.
+Develop and implement a CSP-based map coloring application.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+const int N = 7;
+string stateName[N] = {
+    "State1", "State2", "State3", "State4",
+    "State5", "State6", "State7"
+};
+string colors[4] = {"Red", "Green", "Blue", "Yellow"};
+vector<int> graph[N];
+int assigned[N];
+
+bool isSafe(int state, int color) {
+    for (int neighbour : graph[state])
+        if (assigned[neighbour] == color)
+            return false;
+    return true;
+}
+
+bool solve(int state) {
+    if (state == N) return true;
+
+    for (int c = 0; c < 4; c++) {
+        if (isSafe(state, c)) {
+            assigned[state] = c;
+
+            if (solve(state + 1))
+                return true;
+
+            assigned[state] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    int edges;
+    cout << "Enter number of neighbouring-state pairs: ";
+    cin >> edges;
+
+    cout << "Use state numbers 1 to 7. Enter each adjacent pair:\n";
+    for (int i = 0; i < edges; i++) {
+        int a, b;
+        cin >> a >> b;
+        --a; --b;
+        graph[a].push_back(b);
+        graph[b].push_back(a);
+    }
+
+    fill(assigned, assigned + N, -1);
+
+    if (!solve(0)) {
+        cout << "No valid coloring found.\n";
+        return 0;
+    }
+
+    cout << "\nMap Coloring:\n";
+    for (int i = 0; i < N; i++)
+        cout << stateName[i] << " -> " << colors[assigned[i]] << "\n";
+
+    return 0;
+}
+
+3. INPUT
+
+8
+1 2
+1 3
+2 3
+2 4
+3 4
+3 5
+4 6
+5 7
+
+4. OUTPUT
+
+Map Coloring:
+State1 -> Red
+State2 -> Green
+State3 -> Blue
+State4 -> Red
+State5 -> Red
+State6 -> Green
+State7 -> Green

@@ -1,0 +1,50 @@
+QUESTION 41
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+41   A municipality supplies water to five residential areas through a network of pipelines
+and pumps. Each area has a different water demand, and pumping water incurs energy
+costs.
+Develop a PSO-based optimization system to minimize pumping energy while satisfying
+the water demand of all residential areas.
+Requirements:
+• Represent particles as water flow allocations.
+• Define fitness using total pumping energy.
+• Consider pipeline capacity constraints.
+• Ensure minimum water demand is satisfied.
+• Display the optimized water distribution.
+Expected output: Energy-efficient water distribution plan.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int A=5,N=40,IT=250;mt19937 rng(41);uniform_real_distribution<double>U(0,1);
+    double demand[A]={20,25,18,22,15},cap[A]={30,30,25,30,20},price[A]={1,1.2,1.1,1.4,1.3};
+    auto fit=[&](vector<double>x){double e=0,pen=0;for(int i=0;i<A;i++){e+=price[i]*x[i]*x[i];if(x[i]>cap[i])pen+=100*(x[i]-cap[i]);if(x[i]<demand[i])pen+=1000*(demand[i]-x[i]);}return e+pen;};
+    vector<vector<double>>x(N,vector<double>(A)),v(N,vector<double>(A)),pb;vector<double>pf(N);
+    for(int i=0;i<N;i++){for(int j=0;j<A;j++)x[i][j]=cap[j]*U(rng);pb.push_back(x[i]);pf[i]=fit(x[i]);}
+    int b=min_element(pf.begin(),pf.end())-pf.begin();vector<double>gb=pb[b];double gf=pf[b];
+    for(int t=0;t<IT;t++)for(int i=0;i<N;i++){for(int j=0;j<A;j++){v[i][j]=.7*v[i][j]+1.4*U(rng)*(pb[i][j]-x[i][j])+1.4*U(rng)*(gb[j]-x[i][j]);x[i][j]=clamp(x[i][j]+v[i][j],0.0,cap[j]);}
+        double f=fit(x[i]);if(f<pf[i])pf[i]=f,pb[i]=x[i];if(f<gf)gf=f,gb=x[i];}
+    cout<<fixed<<setprecision(2)<<"Water flow allocations: ";for(double z:gb)cout<<z<<" ";cout<<"\nPumping-energy objective with penalties: "<<gf<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input. Sample water demands, pipeline capacities and pumping-energy coefficients for five areas are defined in the program.
+
+
+4. OUTPUT
+
+Water flow allocations: 20.00 25.00 18.00 22.00 15.00 
+Pumping-energy objective with penalties: 2476.50
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+Each particle represents the water flow allocated to five residential areas. The fitness function calculates pumping energy and adds penalties if an area's minimum demand is not met or its pipeline capacity is exceeded. PSO searches for a low-energy allocation and prints the optimized flows. Demand, capacity and energy coefficients are sample values; an actual network requires measured hydraulic and pipeline data.

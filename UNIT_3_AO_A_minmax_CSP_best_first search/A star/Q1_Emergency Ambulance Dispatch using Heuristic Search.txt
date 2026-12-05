@@ -1,0 +1,185 @@
+	Problem Title: Emergency Ambulance Dispatch using Heuristic Search 
+	Problem Statement: 
+1.	A city road network is represented as a weighted, undirected graph G = (V, E), where 
+	vertices represent intersections with 2D GPS coordinates (xi, yi) and edges represent 
+	roads with travel times w(u, v) in minutes. An ambulance stationed at node S must 
+	reach an accident site at node G as quickly as possible. Implement A* Search. Show 
+	open and closed Lists after each iteration 
+
+
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Node {
+    double x, y;
+};
+
+struct Edge {
+    int to;
+    double cost;
+};
+
+double heuristic(Node a, Node b) {
+    return sqrt(pow(a.x - b.x, 2) +
+                pow(a.y - b.y, 2));
+}
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+
+    vector<Node> coordinates(n);
+
+    for (int i = 0; i < n; i++) {
+        cin >> coordinates[i].x >> coordinates[i].y;
+    }
+
+    vector<vector<Edge>> graph(n);
+    double maxSpeed = 0;
+
+    for (int i = 0; i < m; i++) {
+        int u, v;
+        double time;
+        cin >> u >> v >> time;
+
+        graph[u].push_back({v, time});
+        graph[v].push_back({u, time});
+
+        double distance = heuristic(coordinates[u],
+                                    coordinates[v]);
+
+        if (time > 0)
+            maxSpeed = max(maxSpeed, distance / time);
+    }
+
+    int S, G;
+    cin >> S >> G;
+
+    auto h = [&](int u) {
+        if (maxSpeed == 0) return 0.0;
+
+        return heuristic(coordinates[u],
+                         coordinates[G]) / maxSpeed;
+    };
+
+    vector<double> g(n, 1e18);
+    vector<int> parent(n, -1);
+    vector<bool> closed(n, false);
+    set<int> openSet;
+
+    priority_queue<
+        tuple<double, double, int>,
+        vector<tuple<double, double, int>>,
+        greater<tuple<double, double, int>>
+    > pq;
+
+    g[S] = 0;
+    pq.push({h(S), 0, S});
+    openSet.insert(S);
+
+    int iteration = 1;
+
+    while (!pq.empty()) {
+        auto [f, cost, u] = pq.top();
+        pq.pop();
+
+        if (cost != g[u] || closed[u])
+            continue;
+
+        openSet.erase(u);
+        closed[u] = true;
+
+        cout << "\nIteration " << iteration++ << "\n";
+        cout << "Selected Node: " << u << "\n";
+
+        if (u == G) {
+            cout << "Goal Reached!\n";
+            break;
+        }
+
+        for (auto e : graph[u]) {
+            int v = e.to;
+            double newCost = g[u] + e.cost;
+
+            if (!closed[v] && newCost < g[v]) {
+                g[v] = newCost;
+                parent[v] = u;
+
+                openSet.insert(v);
+
+                pq.push({g[v] + h(v), g[v], v});
+            }
+        }
+
+        cout << "OPEN List: ";
+
+        vector<pair<double, int>> openList;
+
+        for (int v : openSet) {
+            openList.push_back({g[v] + h(v), v});
+        }
+
+        sort(openList.begin(), openList.end());
+
+        for (auto p : openList) {
+            cout << p.second << "(f="
+                 << p.first << ") ";
+        }
+
+        cout << "\nCLOSED List: ";
+
+        for (int i = 0; i < n; i++) {
+            if (closed[i])
+                cout << i << " ";
+        }
+
+        cout << "\n";
+    }
+
+    if (g[G] == 1e18) {
+        cout << "\nNo path found!\n";
+        return 0;
+    }
+
+    vector<int> path;
+
+    for (int v = G; v != -1; v = parent[v]) {
+        path.push_back(v);
+    }
+
+    reverse(path.begin(), path.end());
+
+    cout << "\nShortest Path: ";
+
+    for (int v : path) {
+        cout << v << " ";
+    }
+
+    cout << "\nTotal Travel Time: " << g[G] << " minutes\n";
+
+    return 0;
+}
+
+
+
+1. Input:
+
+5 6
+0 0
+2 1
+3 3
+5 2
+6 0
+0 1 4
+0 2 5
+1 2 2
+1 3 5
+2 3 3
+3 4 2
+0 4
+
+
+output: 
+Shortest Path: 0 1 2 3 4
+Total Travel Time: 11 minutes

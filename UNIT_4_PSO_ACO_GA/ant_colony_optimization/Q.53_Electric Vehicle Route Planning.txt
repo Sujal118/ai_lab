@@ -1,0 +1,63 @@
+QUESTION 53
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+53   An electric vehicle must travel from its starting location to a destination through a city
+with multiple charging stations. The vehicle has limited battery capacity, and each
+charging station is located at a different distance.
+Develop an ACO-based route planning system to minimize travelling distance while
+ensuring sufficient battery availability.
+Requirements:
+• Represent locations and charging stations as graph nodes.
+• Define distances and energy consumption between locations.
+• Include battery capacity constraints.
+• Implement pheromone-based route selection.
+• Apply pheromone updating.
+• Identify an energy-efficient feasible route.
+Expected output: Optimized EV route with charging station selection.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    // Nodes: 0=start, 1 and 2=charging stations, 3=destination.
+    const int n=4, capacity=8, ants=50, iterations=100;
+    int energy[n][n]={{0,3,5,0},{3,0,3,5},{5,3,0,3},{0,5,3,0}};
+    vector<vector<double>> ph(n,vector<double>(n,1));mt19937 rng(53);
+    double best=1e9;vector<int> bestPath;
+    for(int it=0;it<iterations;it++)for(int a=0;a<ants;a++){
+        int u=0,battery=capacity,total=0;vector<int>p{0};vector<bool>seen(n,false);seen[0]=true;
+        for(int step=0;step<n&&u!=3;step++){
+            vector<pair<int,double>>opts;double sum=0;
+            for(int v=1;v<n;v++)if(energy[u][v]>0&&!seen[v]&&energy[u][v]<=battery){
+                double w=ph[u][v]/pow(energy[u][v],2);opts.push_back({v,w});sum+=w;}
+            if(opts.empty())break;double x=uniform_real_distribution<double>(0,sum)(rng);int v=opts.back().first;
+            for(auto [vv,w]:opts)if((x-=w)<=0){v=vv;break;}
+            battery-=energy[u][v];total+=energy[u][v];u=v;p.push_back(v);seen[v]=true;
+            if(v==1||v==2)battery=capacity; // recharge at a charging station
+        }
+        if(u==3){if(total<best){best=total;bestPath=p;}for(int i=1;i<(int)p.size();i++)ph[p[i-1]][p[i]]+=1.0/total;}
+    }
+    if(bestPath.empty())cout<<"No feasible EV route found\n";
+    else{cout<<"Energy-efficient EV route: ";for(int v:bestPath)cout<<v<<" ";cout<<"\nEnergy consumed between stops: "<<best<<" units (battery capacity "<<capacity<<")\nCharging stations selected: ";for(int v:bestPath)if(v==1||v==2)cout<<v<<" ";cout<<"\n";}
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Energy-efficient EV route: 0 1 3 
+Energy consumed between stops: 8 units (battery capacity 8)
+Charging stations selected: 1
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The sample graph contains a start, two charging stations, and a destination. Each edge stores energy required to travel between locations. An ant may select only a connected next location that is reachable with its current battery; visiting a charging station restores the battery to full capacity. Pheromone reinforces feasible routes, and the lowest-energy feasible route is displayed. The battery capacity and energy values are illustrative assumptions.

@@ -1,0 +1,51 @@
+QUESTION 45
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+45   A computer network consists of 10 routers interconnected through communication
+links. Each link has a different transmission cost and delay.
+Develop a PSO-based optimization system to find an efficient path between a source
+router and destination router.
+Requirements:
+• Represent particles as candidate network paths.
+• Define fitness using transmission cost and delay.
+• Ensure that selected paths contain valid network links.
+• Implement pBest and gBest.
+• Identify the best routing path.
+Expected output: Optimized network path with minimum routing cost
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    // Candidate valid routes are represented by a discrete route index (discrete PSO-style search).
+    vector<vector<int>>paths={{0,1,3,6},{0,2,4,6},{0,1,4,5,6},{0,2,3,5,6},{0,3,6}};
+    vector<double>cost={12,10,14,11,15},delay={8,5,6,7,4};
+    const int N=30,IT=100;mt19937 rng(45);uniform_real_distribution<double>U(0,1);
+    auto fit=[&](int k){return cost[k]+1.5*delay[k];};
+    vector<double>x(N),v(N),pb(N),pf(N);for(int i=0;i<N;i++){x[i]=uniform_int_distribution<int>(0,4)(rng);pb[i]=x[i];pf[i]=fit((int)x[i]);}
+    int b=min_element(pf.begin(),pf.end())-pf.begin();double gb=pb[b],gf=pf[b];
+    for(int t=0;t<IT;t++)for(int i=0;i<N;i++){v[i]=.6*v[i]+1.4*U(rng)*(pb[i]-x[i])+1.4*U(rng)*(gb-x[i]);x[i]=clamp(x[i]+v[i],0.0,4.0);int k=clamp((int)round(x[i]),0,4);double f=fit(k);if(f<pf[i])pf[i]=f,pb[i]=k;if(f<gf)gf=f,gb=k;}
+    int k=(int)gb;cout<<"Optimized router path: ";for(int node:paths[k])cout<<node<<" ";cout<<"\nTransmission cost: "<<cost[k]<<"\nDelay: "<<delay[k]<<"\nCombined fitness: "<<gf<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input. Five illustrative valid candidate paths with transmission costs and delays are defined in the program.
+
+
+4. OUTPUT
+
+Optimized router path: 0 2 4 6 
+Transmission cost: 10
+Delay: 5
+Combined fitness: 17.5
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The program uses a discrete PSO-style search over a set of candidate valid network paths. Each particle's position represents a candidate route index, and the fitness combines transmission cost and delay. Personal best and global best guide particles toward the route with the lowest combined cost. The best route, transmission cost and delay are printed. Candidate routes and link metrics are illustrative; the real network topology must be supplied.

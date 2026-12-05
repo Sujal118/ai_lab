@@ -1,0 +1,95 @@
+Q14_University Examination Timetable
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A university needs to prepare an examination timetable for five subjects: Artificial
+Intelligence, Computer Networks, DBMS, Operating Systems and Machine Learning.
+The examinations must be scheduled across three days with four available time slots
+per day.
+Some students have enrolled in multiple subjects, and therefore examinations for
+those subjects must not be scheduled simultaneously.
+Implement the CSP problem.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+const int N = 5;
+string subject[N] = {"AI", "CN", "DBMS", "OS", "ML"};
+int slotAssigned[N];
+bool conflict[N][N] = {};
+
+bool isSafe(int subjectIndex, int slot) {
+    for (int i = 0; i < N; i++) {
+        if (conflict[subjectIndex][i] && slotAssigned[i] == slot)
+            return false;
+    }
+    return true;
+}
+
+bool solve(int index) {
+    if (index == N) return true;
+
+    for (int slot = 0; slot < 12; slot++) {
+        if (isSafe(index, slot)) {
+            slotAssigned[index] = slot;
+
+            if (solve(index + 1))
+                return true;
+
+            slotAssigned[index] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    int m;
+    cout << "Enter number of subject-conflict pairs: ";
+    cin >> m;
+
+    cout << "Subject numbers: 0=AI, 1=CN, 2=DBMS, 3=OS, 4=ML\n";
+    cout << "Enter each conflicting pair:\n";
+
+    for (int i = 0; i < m; i++) {
+        int a, b;
+        cin >> a >> b;
+        conflict[a][b] = conflict[b][a] = true;
+    }
+
+    fill(slotAssigned, slotAssigned + N, -1);
+
+    if (!solve(0)) {
+        cout << "No valid timetable found.\n";
+        return 0;
+    }
+
+    cout << "\nValid Examination Timetable:\n";
+    for (int i = 0; i < N; i++) {
+        cout << subject[i] << " -> Day " << slotAssigned[i] / 4 + 1
+             << ", Slot " << slotAssigned[i] % 4 + 1 << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+4
+0 1
+1 3
+2 4
+0 2
+
+4. OUTPUT
+
+Enter number of subject-conflict pairs: Subject numbers: 0=AI, 1=CN, 2=DBMS, 3=OS, 4=ML
+Enter each conflicting pair:
+
+Valid Examination Timetable:
+AI -> Day 1, Slot 1
+CN -> Day 1, Slot 2
+DBMS -> Day 1, Slot 2
+OS -> Day 1, Slot 1
+ML -> Day 1, Slot 1

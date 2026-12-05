@@ -1,0 +1,64 @@
+QUESTION 48
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+48   An ambulance service needs to transport patients from a hospital to different
+emergency locations in a city. The road network consists of several intersections, and
+each road has a different travelling time.
+Develop an ACO-based route optimization system to identify the shortest-time path
+from the hospital to an emergency location.
+Requirements:
+• Represent intersections as graph nodes.
+• Assign travelling times to road connections.
+• Initialize pheromone values.
+• Calculate the probability of selecting the next intersection.
+• Implement pheromone updating.
+• Identify the minimum-time route.
+Expected output: Optimized ambulance route and estimated travelling time.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int n=6, source=0, target=5, ants=30, iterations=100;
+    const int INF=1e8;
+    int c[n][n]={{0,4,2,0,0,0},{4,0,1,5,0,0},{2,1,0,8,10,0},{0,5,8,0,2,6},{0,0,10,2,0,3},{0,0,0,6,3,0}};
+    vector<vector<double>> ph(n,vector<double>(n,1.0)); mt19937 rng(12);
+    double best=INF; vector<int> bestPath;
+    for(int it=0;it<iterations;it++) for(int a=0;a<ants;a++){
+        vector<int> path{source}; vector<bool> seen(n,false); seen[source]=true; int u=source, cost=0;
+        for(int step=0;step<n && u!=target;step++){
+            vector<pair<int,double>> choices; double sum=0;
+            for(int v=0;v<n;v++) if(c[u][v]>0 && !seen[v]){
+                double w=ph[u][v]*pow(1.0/c[u][v],2); choices.push_back({v,w}); sum+=w;
+            }
+            if(choices.empty()) break;
+            double r=uniform_real_distribution<double>(0,sum)(rng); int v=choices.back().first;
+            for(auto [node,w]:choices) if((r-=w)<=0){v=node;break;}
+            path.push_back(v); seen[v]=true; cost+=c[u][v]; u=v;
+        }
+        if(u==target && cost<best){best=cost;bestPath=path;}
+        if(u==target) for(int i=1;i<(int)path.size();i++) ph[path[i-1]][path[i]]+=1.0/cost;
+    }
+    if(bestPath.empty()) cout<<"No route found\n";
+    else {cout<<"Optimized ambulance route: ";for(int x:bestPath)cout<<x<<" ";cout<<"\nEstimated travelling time: "<<best<<" minutes\n";}
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input is required. The sample graph, matrix, grid, feature scores, image intensities, coverage data, or conflict data are embedded in the C++ program as illustrative input.
+
+
+4. OUTPUT
+
+Optimized ambulance route: 0 2 1 3 4 5 
+Estimated travelling time: 13 minutes
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+The road network is represented as a weighted graph, where edge weights are travelling times. Each ant starts at the hospital and probabilistically selects an unvisited connected intersection using pheromone and inverse travel time. Successful routes deposit pheromone, encouraging later ants to reuse good links. The best route reaching the emergency location and its estimated time are displayed. The graph is illustrative because the PDF does not provide a specific road map.

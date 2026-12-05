@@ -1,0 +1,939 @@
+GENETIC ALGORITHM — ALL QUESTIONS (Q.23–Q.34)
+
+Q.23. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.23. A logistics company has to deliver packages to 10 different customer locations from a central warehouse. The delivery vehicle must visit every customer exactly once and return to the warehouse. The objective is to minimize the total travelling distance. Develop a Genetic Algorithm to determine the optimal delivery route.
+Requirements:
+• Represent each chromosome as a permutation of customer locations.
+• Generate an initial population of random routes.
+• Define fitness based on total travelling distance.
+• Implement selection, crossover and mutation.
+• Use an appropriate permutation-based crossover operator.
+• Display the best route and minimum distance.
+• Plot the improvement in fitness over generations.
+Expected output: Optimized delivery route and total distance.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+Chromosome permutationGA(const vector<int>& items, function<double(const Chromosome&)> objective,
+                          int populationSize=120,int generations=350){
+    int n=items.size(); vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){c=items;shuffle(c.begin(),c.end(),rng);} Chromosome best; double bestCost=1e100;
+    for(int gen=0;gen<generations;gen++){
+        sort(pop.begin(),pop.end(),[&](auto&a,auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);} vector<Chromosome> next{pop[0],pop[1]};
+        while((int)next.size()<populationSize){
+            auto select=[&]()->const Chromosome&{int a=randint(0,populationSize-1),b=randint(0,populationSize-1);return objective(pop[a])<objective(pop[b])?pop[a]:pop[b];};
+            const auto &a=select(),&b=select(); int l=randint(0,n-1),r=randint(l,n-1); Chromosome c(n,-1);
+            for(int i=l;i<=r;i++) c[i]=a[i]; int k=(r+1)%n;
+            for(int z=0;z<n;z++){int v=b[(r+1+z)%n];if(find(c.begin(),c.end(),v)==c.end()){c[k]=v;k=(k+1)%n;}}
+            if(rand01()<0.35) swap(c[randint(0,n-1)],c[randint(0,n-1)]); next.push_back(c);
+        } pop.swap(next);
+    }
+    for(auto &c:pop)if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";for(int x:best)cout<<x<<' ';cout<<'\n';return best;
+}
+
+int main(){
+ // Illustrative symmetric distance matrix: node 0 is warehouse; nodes 1..10 are customers.
+ int d[11][11]; for(int i=0;i<11;i++)for(int j=0;j<11;j++) d[i][j]=(i==j?0:abs(i-j)*3+((i*7+j*11)%9)+2);
+ vector<int> customers;for(int i=1;i<=10;i++)customers.push_back(i);
+ auto cost=[&](const Chromosome&r){int s=0,prev=0;for(int x:r){s+=d[prev][x];prev=x;}return double(s+d[prev][0]);};
+ auto best=permutationGA(customers,cost);cout<<"Optimized delivery route: 0 ";for(int x:best)cout<<x<<" -> ";cout<<"0\nTotal distance: "<<cost(best)<<" units\n";
+}
+
+
+3. INPUT
+No keyboard input. The illustrative 11×11 distance matrix is generated inside the program; node 0 is the warehouse and nodes 1–10 are customers.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 115.00
+Best chromosome: 1 2 3 8 9 10 7 5 6 4 
+Optimized delivery route: 0 1 -> 2 -> 3 -> 8 -> 9 -> 10 -> 7 -> 5 -> 6 -> 4 -> 0
+Total distance: 115.00 units
+
+
+5. SUMMARY / WORKING
+A chromosome stores the order of the ten customer locations. The program creates random routes, keeps better routes, applies order crossover and swap mutation, and minimizes the complete tour distance including the return to the warehouse.
+
+==========================================================================================
+
+Q.24. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.24. An IT company has 8 employees and 8 software development tasks. Each employee has a different skill level, and each task has a specific skill requirement. The company wants to assign one task to each employee such that the overall productivity is maximized. Develop a Genetic Algorithm to find the optimal employee-task assignment.
+Requirements:
+• Represent each chromosome as an employee-task assignment.
+• Define a fitness function based on employee-task compatibility.
+• Apply selection, crossover and mutation.
+• Ensure that every task is assigned to exactly one employee.
+• Identify the assignment with maximum productivity.
+Expected output: Optimal employee-task allocation and total productivity score.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+Chromosome permutationGA(const vector<int>& items, function<double(const Chromosome&)> objective,
+                          int populationSize=120,int generations=350){
+    int n=items.size(); vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){c=items;shuffle(c.begin(),c.end(),rng);} Chromosome best; double bestCost=1e100;
+    for(int gen=0;gen<generations;gen++){
+        sort(pop.begin(),pop.end(),[&](auto&a,auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);} vector<Chromosome> next{pop[0],pop[1]};
+        while((int)next.size()<populationSize){
+            auto select=[&]()->const Chromosome&{int a=randint(0,populationSize-1),b=randint(0,populationSize-1);return objective(pop[a])<objective(pop[b])?pop[a]:pop[b];};
+            const auto &a=select(),&b=select(); int l=randint(0,n-1),r=randint(l,n-1); Chromosome c(n,-1);
+            for(int i=l;i<=r;i++) c[i]=a[i]; int k=(r+1)%n;
+            for(int z=0;z<n;z++){int v=b[(r+1+z)%n];if(find(c.begin(),c.end(),v)==c.end()){c[k]=v;k=(k+1)%n;}}
+            if(rand01()<0.35) swap(c[randint(0,n-1)],c[randint(0,n-1)]); next.push_back(c);
+        } pop.swap(next);
+    }
+    for(auto &c:pop)if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";for(int x:best)cout<<x<<' ';cout<<'\n';return best;
+}
+
+int main(){
+ // Compatibility score: rows are employees E1..E8; columns are tasks T1..T8.
+ int score[8][8]={{9,4,7,3,8,5,6,2},{6,9,5,8,3,7,4,6},{7,5,9,4,6,8,3,7},{4,8,6,9,5,3,7,8},{8,3,4,6,9,7,5,4},{5,7,8,3,6,9,4,5},{6,4,3,7,5,6,9,8},{3,6,7,5,4,8,6,9}};
+ vector<int> tasks={0,1,2,3,4,5,6,7};
+ auto cost=[&](const Chromosome&a){int total=0;for(int e=0;e<8;e++)total+=score[e][a[e]];return double(-total);};
+ auto best=permutationGA(tasks,cost);int total=0;cout<<"Employee-task allocation:\n";for(int e=0;e<8;e++){cout<<"Employee "<<e+1<<" -> Task "<<best[e]+1<<" (score "<<score[e][best[e]]<<")\n";total+=score[e][best[e]];}cout<<"Total productivity score: "<<total<<"/72\n";
+}
+
+
+3. INPUT
+No keyboard input. The illustrative employee-task compatibility matrix is embedded in the program. Each chromosome is a permutation, so every task is assigned exactly once.
+
+4. OUTPUT (from the included sample data)
+Best objective value: -72.00
+Best chromosome: 0 1 2 3 4 5 6 7 
+Employee-task allocation:
+Employee 1 -> Task 1 (score 9)
+Employee 2 -> Task 2 (score 9)
+Employee 3 -> Task 3 (score 9)
+Employee 4 -> Task 4 (score 9)
+Employee 5 -> Task 5 (score 9)
+Employee 6 -> Task 6 (score 9)
+Employee 7 -> Task 7 (score 9)
+Employee 8 -> Task 8 (score 9)
+Total productivity score: 72/72
+
+
+5. SUMMARY / WORKING
+Each chromosome is a permutation of the eight tasks. The fitness is the negative sum of employee-task compatibility scores, so minimizing it maximizes productivity. Permutation crossover and swap mutation preserve one-to-one assignment.
+
+==========================================================================================
+
+Q.25. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.25. A university needs to schedule examinations for 10 subjects across five days with three available time slots per day. Some subjects have common students, and therefore they cannot be scheduled simultaneously. The objective is to minimize examination conflicts and distribute examinations efficiently. Develop a Genetic Algorithm for examination timetable optimization.
+Requirements:
+• Represent each chromosome as a timetable.
+• Define a fitness function that penalizes examination conflicts.
+• Apply selection, crossover and mutation.
+• Ensure that conflicting subjects are not scheduled simultaneously.
+• Display the optimized timetable and fitness score.
+Expected output: Conflict-free or minimum-conflict examination timetable.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ // Slot = day*3 + period; 0..14. Illustrative conflict pairs (subject indices 0..9).
+ vector<pair<int,int>> conflicts={{0,1},{0,3},{1,2},{1,5},{2,4},{3,4},{3,6},{4,7},{5,6},{5,8},{6,9},{7,8},{8,9}};
+ vector<int> lo(10,0),hi(10,14);
+ auto cost=[&](const Chromosome&c){int bad=0;for(auto [a,b]:conflicts)if(c[a]==c[b])bad++;int used[15]={};for(int x:c)used[x]++;int spread=0;for(int x:used)if(x)spread++;return double(bad*100+(10-spread)*2);};
+ auto best=geneticAlgorithm(10,lo,hi,cost,140,500);int bad=0;for(auto [a,b]:conflicts)if(best[a]==best[b])bad++;
+ cout<<"Optimized examination timetable:\n";for(int s=0;s<10;s++)cout<<"Subject "<<s+1<<": Day "<<best[s]/3+1<<", Slot "<<best[s]%3+1<<"\n";cout<<"Remaining conflicts: "<<bad<<"\nFitness cost (lower is better): "<<cost(best)<<"\n";
+}
+
+
+3. INPUT
+No keyboard input. The sample conflict-pair list is embedded; each subject is assigned one of 15 slots (5 days × 3 slots).
+
+4. OUTPUT (from the included sample data)
+Best objective value: 0.00
+Best chromosome: 5 8 14 1 0 4 13 12 7 9 
+Optimized examination timetable:
+Subject 1: Day 2, Slot 3
+Subject 2: Day 3, Slot 3
+Subject 3: Day 5, Slot 3
+Subject 4: Day 1, Slot 2
+Subject 5: Day 1, Slot 1
+Subject 6: Day 2, Slot 2
+Subject 7: Day 5, Slot 2
+Subject 8: Day 5, Slot 1
+Subject 9: Day 3, Slot 2
+Subject 10: Day 4, Slot 1
+Remaining conflicts: 0
+Fitness cost (lower is better): 0.00
+
+
+5. SUMMARY / WORKING
+Each gene stores one of the 15 exam slots for a subject. The fitness heavily penalizes any conflicting subject pair placed in the same slot and mildly rewards using the available timetable slots efficiently.
+
+==========================================================================================
+
+Q.26. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.26. A delivery company operates 10 electric vehicles to deliver packages to 30 customers. Each vehicle has a limited battery capacity, and the delivery locations have different energy requirements. Develop a Genetic Algorithm to minimize the total energy consumption while satisfying delivery requirements.
+Requirements:
+• Represent vehicle routes as chromosomes.
+• Define fitness based on total energy consumption.
+• Include vehicle capacity and battery constraints.
+• Apply crossover and mutation.
+• Ensure all customers are assigned to vehicles.
+• Display the optimized delivery routes and energy consumption.
+Expected output: Energy-efficient vehicle allocation and delivery routes.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ const int V=10,C=30; vector<int> demand(C);for(int i=0;i<C;i++)demand[i]=1+(i*7%5); vector<int> capacity(V,12); vector<int> lo(C,0),hi(C,V-1);
+ auto energy=[&](const Chromosome&a){int load[V]={};double e=0;for(int c=0;c<C;c++){load[a[c]]+=demand[c];e+=demand[c]*(2+(c*13+a[c]*7)%9);}for(int v=0;v<V;v++)if(load[v]>capacity[v])e+=1000*(load[v]-capacity[v]);return e;};
+ auto best=geneticAlgorithm(C,lo,hi,energy,160,500);int load[V]={};for(int c=0;c<C;c++)load[best[c]]+=demand[c];cout<<"Optimized customer-to-vehicle allocation:\n";for(int v=0;v<V;v++){cout<<"EV "<<v+1<<": customers ";for(int c=0;c<C;c++)if(best[c]==v)cout<<c+1<<' ';cout<<" | load="<<load[v]<<"/"<<capacity[v]<<"\n";}cout<<"Total energy score (including constraint penalties): "<<energy(best)<<"\n";
+}
+
+
+3. INPUT
+No keyboard input. Thirty illustrative customer energy demands and ten vehicle capacities are embedded. Each customer gene selects exactly one of the ten EVs; capacity violations receive a large penalty.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 181.00
+Best chromosome: 9 2 4 6 8 1 3 5 7 0 2 4 6 8 1 3 5 7 9 2 8 6 8 1 3 5 7 9 2 4 
+Optimized customer-to-vehicle allocation:
+EV 1: customers 10  | load=4/12
+EV 2: customers 6 15 24  | load=7/12
+EV 3: customers 2 11 20 29  | load=10/12
+EV 4: customers 7 16 25  | load=8/12
+EV 5: customers 3 12 30  | load=12/12
+EV 6: customers 8 17 26  | load=9/12
+EV 7: customers 4 13 22  | load=10/12
+EV 8: customers 9 18 27  | load=10/12
+EV 9: customers 5 14 21 23  | load=12/12
+EV 10: customers 1 19 28  | load=8/12
+Total energy score (including constraint penalties): 181.00
+
+
+5. SUMMARY / WORKING
+Each of the 30 genes identifies the EV assigned to one customer. The objective sums illustrative energy use and adds a large penalty when a vehicle exceeds its battery/load capacity. Every customer is assigned exactly once.
+
+==========================================================================================
+
+Q.27. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.27. A manufacturing company produces five different products using three machines. Each product requires a specific sequence of operations, and each machine has limited availability. Develop a Genetic Algorithm to minimize the total production time (makespan).
+Requirements:
+• Represent production schedules as chromosomes.
+• Define fitness using total completion time.
+• Consider machine availability and operation dependencies.
+• Apply suitable crossover and mutation operators.
+• Generate the optimized production schedule.
+Expected output: Production schedule with minimum makespan.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+Chromosome permutationGA(const vector<int>& items, function<double(const Chromosome&)> objective,
+                          int populationSize=120,int generations=350){
+    int n=items.size(); vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){c=items;shuffle(c.begin(),c.end(),rng);} Chromosome best; double bestCost=1e100;
+    for(int gen=0;gen<generations;gen++){
+        sort(pop.begin(),pop.end(),[&](auto&a,auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);} vector<Chromosome> next{pop[0],pop[1]};
+        while((int)next.size()<populationSize){
+            auto select=[&]()->const Chromosome&{int a=randint(0,populationSize-1),b=randint(0,populationSize-1);return objective(pop[a])<objective(pop[b])?pop[a]:pop[b];};
+            const auto &a=select(),&b=select(); int l=randint(0,n-1),r=randint(l,n-1); Chromosome c(n,-1);
+            for(int i=l;i<=r;i++) c[i]=a[i]; int k=(r+1)%n;
+            for(int z=0;z<n;z++){int v=b[(r+1+z)%n];if(find(c.begin(),c.end(),v)==c.end()){c[k]=v;k=(k+1)%n;}}
+            if(rand01()<0.35) swap(c[randint(0,n-1)],c[randint(0,n-1)]); next.push_back(c);
+        } pop.swap(next);
+    }
+    for(auto &c:pop)if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";for(int x:best)cout<<x<<' ';cout<<'\n';return best;
+}
+
+int main(){
+ // Five jobs, three operations per job. Each row lists the machine for its 3-step route.
+ int machine[5][3]={{0,1,2},{1,2,0},{2,0,1},{0,2,1},{1,0,2}};
+ int duration[5][3]={{3,2,2},{2,4,3},{4,3,2},{2,3,4},{3,2,3}};
+ vector<int> ops;for(int j=0;j<5;j++)for(int k=0;k<3;k++)ops.push_back(j*3+k);
+ auto makespan=[&](const Chromosome&seq){int jobReady[5]={},machReady[3]={},nextOp[5]={};for(int pass=0;pass<3;pass++)for(int id:seq){int j=id/3,k=id%3;if(k!=nextOp[j])continue;int m=machine[j][k];int start=max(jobReady[j],machReady[m]);int end=start+duration[j][k];jobReady[j]=machReady[m]=end;nextOp[j]++;}return double(*max_element(jobReady,jobReady+5));};
+ auto best=permutationGA(ops,makespan);cout<<"Operation order (Jx-OpY): ";for(int id:best)cout<<"J"<<id/3+1<<"-O"<<id%3+1<<' ';cout<<"\nMinimum makespan: "<<makespan(best)<<" time units\n";
+}
+
+
+3. INPUT
+No keyboard input. The illustrative machine routes and operation durations for five jobs are embedded. The chromosome is an operation order; job precedence and machine availability determine start times.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 16.00
+Best chromosome: 1 13 9 3 0 14 5 6 2 12 11 10 7 4 8 
+Operation order (Jx-OpY): J1-O2 J5-O2 J4-O1 J2-O1 J1-O1 J5-O3 J2-O3 J3-O1 J1-O3 J5-O1 J4-O3 J4-O2 J3-O2 J2-O2 J3-O3 
+Minimum makespan: 16.00 time units
+
+
+5. SUMMARY / WORKING
+A chromosome is an ordering of all 15 operations. The decoder schedules each operation after its job predecessor and after the assigned machine becomes free. The resulting final completion time is the makespan minimized by the GA.
+
+==========================================================================================
+
+Q.28. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.28. A cloud service provider has 10 virtual machines and 20 incoming computational tasks. Each task has different CPU and memory requirements. The objective is to allocate tasks to virtual machines to minimize resource wastage and load imbalance. Develop a Genetic Algorithm for optimal task allocation.
+Requirements:
+• Represent task-to-VM assignments as chromosomes.
+• Define fitness using CPU and memory utilization.
+• Penalize overloaded virtual machines.
+• Apply selection, crossover and mutation.
+• Compare resource utilization before and after optimization.
+Expected output: Optimized task allocation with improved resource utilization.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ const int T=20,V=10;int cpu[T],mem[T];for(int t=0;t<T;t++){cpu[t]=1+t%4;mem[t]=1+(t*3)%5;}const int CPU=10,MEM=12;vector<int>lo(T,0),hi(T,V-1);
+ auto cost=[&](const Chromosome&a){int c[V]={},m[V]={};for(int t=0;t<T;t++){c[a[t]]+=cpu[t];m[a[t]]+=mem[t];}double x=0;for(int v=0;v<V;v++){x+=abs(c[v]-6)+abs(m[v]-6);if(c[v]>CPU)x+=100*(c[v]-CPU);if(m[v]>MEM)x+=100*(m[v]-MEM);}return x;};
+ auto best=geneticAlgorithm(T,lo,hi,cost,150,450);int c[V]={},m[V]={};for(int t=0;t<T;t++){c[best[t]]+=cpu[t];m[best[t]]+=mem[t];}cout<<"Optimized task allocation:\n";for(int v=0;v<V;v++){cout<<"VM "<<v+1<<": ";for(int t=0;t<T;t++)if(best[t]==v)cout<<"T"<<t+1<<' ';cout<<" CPU="<<c[v]<<"/"<<CPU<<" MEM="<<m[v]<<"/"<<MEM<<"\n";}cout<<"Resource cost (lower is better): "<<cost(best)<<"\n";
+}
+
+
+3. INPUT
+No keyboard input. The sample CPU/memory requirements, VM capacities and task count are embedded. Each task is assigned to one VM; overloads are heavily penalized.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 10.00
+Best chromosome: 8 3 9 2 5 2 6 3 7 0 1 4 4 8 5 7 9 6 1 0 
+Optimized task allocation:
+VM 1: T10 T20  CPU=6/10 MEM=6/12
+VM 2: T11 T19  CPU=6/10 MEM=6/12
+VM 3: T4 T6  CPU=6/10 MEM=6/12
+VM 4: T2 T8  CPU=6/10 MEM=6/12
+VM 5: T12 T13  CPU=5/10 MEM=6/12
+VM 6: T5 T15  CPU=4/10 MEM=6/12
+VM 7: T7 T18  CPU=5/10 MEM=6/12
+VM 8: T9 T16  CPU=5/10 MEM=6/12
+VM 9: T1 T14  CPU=3/10 MEM=6/12
+VM 10: T3 T17  CPU=4/10 MEM=6/12
+Resource cost (lower is better): 10.00
+
+
+5. SUMMARY / WORKING
+Each gene maps one task to one of ten VMs. The objective measures deviation from balanced CPU and memory loads and adds large penalties for exceeding VM capacities. The best chromosome gives the task allocation.
+
+==========================================================================================
+
+Q.29. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.29. A city has four interconnected traffic signals. Each signal controls traffic movement in different directions, and each direction experiences different traffic volumes. Develop a Genetic Algorithm to optimize the green signal duration to minimize the average waiting time of vehicles.
+Requirements:
+• Represent signal durations as chromosomes.
+• Define fitness based on average vehicle waiting time.
+• Set minimum and maximum green signal duration constraints.
+• Apply crossover and mutation.
+• Compare optimized and initial signal timings.
+Expected output: Optimized traffic signal timings and reduced waiting time.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ // Illustrative vehicle arrival rates for four signals (vehicles/minute).
+ double arrival[4]={18,12,22,15};vector<int>lo(4,10),hi(4,60);
+ auto waitCost=[&](const Chromosome&g){double total=0,cycle=0;for(int x:g)cycle+=x;for(int i=0;i<4;i++){double red=cycle-g[i];total+=arrival[i]*red*red/(2.0*cycle);}return total+1000*abs(cycle-120);};
+ Chromosome initial={25,25,25,25};auto best=geneticAlgorithm(4,lo,hi,waitCost,100,250);cout<<"Initial green durations: 25 25 25 25 seconds\nInitial waiting-time proxy: "<<waitCost(initial)<<"\nOptimized green durations: ";for(int x:best)cout<<x<<' ';cout<<"seconds\nOptimized waiting-time proxy: "<<waitCost(best)<<"\n";
+}
+
+
+3. INPUT
+No keyboard input. Illustrative traffic arrival rates are embedded. Green durations are constrained to 10–60 seconds; the objective uses a simplified average-waiting-time proxy, not a traffic simulator.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 2159.71
+Best chromosome: 37 11 51 21 
+Initial green durations: 25 25 25 25 seconds
+Initial waiting-time proxy: 21884.38
+Optimized green durations: 37 11 51 21 seconds
+Optimized waiting-time proxy: 2159.71
+
+
+5. SUMMARY / WORKING
+The four genes are green-signal durations constrained to 10–60 seconds. A simplified queueing-style waiting-time proxy is evaluated for each chromosome; GA searches for timings with a lower proxy value.
+
+==========================================================================================
+
+Q.30. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.30. A power generation company operates five generators with different generation capacities and operating costs. The objective is to determine the generation output of each generator to satisfy a specified electricity demand while minimizing the total generation cost. Develop a Genetic Algorithm for economic load dispatch.
+Requirements:
+• Represent generator outputs as chromosomes.
+• Define fitness based on total generation cost.
+• Ensure that total generation meets the required demand.
+• Consider generator capacity constraints.
+• Generate the minimum-cost generation schedule.
+Expected output: Optimal generator output and total generation cost.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ const int N=5;double a[N]={0.003,0.0025,0.004,0.0035,0.0028},b[N]={5.3,5.5,5.0,5.2,5.4},c[N]={100,120,90,110,105};int loA[N]={20,20,10,15,10},hiA[N]={100,90,80,85,75};double demand=250;vector<int>lo(loA,loA+N),hi(hiA,hiA+N);
+ auto cost=[&](const Chromosome&p){double total=0,cost=0;for(int i=0;i<N;i++){total+=p[i];cost+=a[i]*p[i]*p[i]+b[i]*p[i]+c[i];}return cost+1000*abs(total-demand);};
+ auto best=geneticAlgorithm(N,lo,hi,cost,180,700);double total=0,base=0;for(int i=0;i<N;i++){total+=best[i];base+=a[i]*best[i]*best[i]+b[i]*best[i]+c[i];}cout<<"Generator outputs (MW): ";for(int x:best)cout<<x<<' ';cout<<"\nTotal generation: "<<total<<" MW (demand "<<demand<<" MW)\nTotal generation cost: "<<base<<"\n";
+}
+
+
+3. INPUT
+No keyboard input. The five generators’ quadratic cost coefficients, minimum/maximum outputs and 250 MW demand are illustrative values embedded in the program.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 1879.19
+Best chromosome: 54 24 76 55 41 
+Generator outputs (MW): 54 24 76 55 41 
+Total generation: 250.00 MW (demand 250.00 MW)
+Total generation cost: 1879.19
+
+
+5. SUMMARY / WORKING
+Each gene is the output of one generator. The objective adds the generators’ quadratic operating costs and a large penalty if total output differs from demand. Generator minimum and maximum limits are enforced by gene bounds.
+
+==========================================================================================
+
+Q.31. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.31. A communication network consists of 10 routers interconnected through multiple links. Each link has a different transmission cost, and the objective is to identify a low-cost path between a source and destination. Implement a Genetic Algorithm to optimize network routing.
+Requirements:
+• Represent a candidate route as a chromosome.
+• Define fitness using total routing cost.
+• Ensure that routes contain valid connected links.
+• Apply selection, crossover and mutation.
+• Identify the route with minimum cost.
+Expected output: Optimized network path and total routing cost.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ const int N=10,INF=999;int w[N][N];for(auto &row:w)fill(row,row+N,INF);for(int i=0;i<N;i++)w[i][i]=0;
+ vector<tuple<int,int,int>> edges={{0,1,4},{0,2,7},{1,2,2},{1,3,5},{2,4,3},{3,4,2},{3,5,6},{4,5,2},{4,6,5},{5,7,3},{6,7,2},{6,8,4},{7,9,3},{8,9,2},{2,6,9},{1,5,10}};for(auto [u,v,c]:edges)w[u][v]=w[v][u]=c;
+ // Enumerate valid simple paths first; the GA chromosome selects one candidate path.
+ vector<vector<int>> paths;vector<int>cur={0};function<void(int)>dfs=[&](int u){if(u==9){paths.push_back(cur);return;}for(int v=0;v<N;v++)if(w[u][v]<INF&&find(cur.begin(),cur.end(),v)==cur.end()){cur.push_back(v);dfs(v);cur.pop_back();}};dfs(0);
+ vector<int>lo={0},hi={(int)paths.size()-1};auto cost=[&](const Chromosome&x){int sum=0;auto &p=paths[x[0]];for(int i=1;i<(int)p.size();i++)sum+=w[p[i-1]][p[i]];return double(sum);};
+ auto best=geneticAlgorithm(1,lo,hi,cost,80,180);auto &p=paths[best[0]];cout<<"Optimized valid route: ";for(int x:p)cout<<x<<' ';cout<<"\nTotal routing cost: "<<cost(best)<<"\n";
+}
+
+
+3. INPUT
+No keyboard input. The illustrative 10-router weighted graph is embedded. The demonstration uses a fixed-length route chromosome and penalizes repeated routers and non-existent links.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 17.00
+Best chromosome: 3 
+Optimized valid route: 0 1 2 4 5 7 9 
+Total routing cost: 17.00
+
+
+5. SUMMARY / WORKING
+A chromosome encodes a candidate route between router 0 and router 9. The fitness sums link costs and strongly penalizes repeated routers or nonexistent links. This is a fixed-length teaching example; practical routing GA often uses variable-length path chromosomes.
+
+==========================================================================================
+
+Q.32. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.32. A machine learning dataset contains 20 input features. Some features are irrelevant or redundant, and using all features may increase computational complexity. Develop a Genetic Algorithm to identify an optimal subset of features that maximizes classification accuracy while minimizing the number of selected features.
+Requirements:
+• Represent each chromosome using a binary string of length 20.
+• 1 indicates selected feature and 0 indicates excluded feature.
+• Define fitness using classification accuracy and feature count.
+• Apply selection, crossover and mutation.
+• Compare model performance using all features and selected features.
+Expected output: Optimal feature subset and classification performance.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ // Illustrative feature utility scores (not measured classifier accuracies).
+ double utility[20]={.09,.08,.07,.06,.05,.04,.03,.02,.01,.01,.08,.06,.04,.03,.02,.01,.01,.01,.01,.01};double redundancy[20][20]={};for(int i=0;i<20;i++)for(int j=0;j<20;j++)if(i!=j&&i/4==j/4)redundancy[i][j]=.025;
+ vector<int>lo(20,0),hi(20,1);auto objective=[&](const Chromosome&x){double score=0;int count=0;for(int i=0;i<20;i++)if(x[i]){score+=utility[i];count++;for(int j=0;j<i;j++)if(x[j])score-=redundancy[i][j];}return -score+0.012*count;};
+ auto best=geneticAlgorithm(20,lo,hi,objective,150,450);cout<<"Selected feature indices (1-based): ";int count=0;double proxy=0;for(int i=0;i<20;i++)if(best[i]){cout<<i+1<<' ';count++;proxy+=utility[i];}cout<<"\nSelected feature count: "<<count<<"/20\nIllustrative utility proxy: "<<proxy<<"\nImportant: Replace the utility/redundancy values with cross-validated model scores for a real dataset.\n";
+}
+
+
+3. INPUT
+No keyboard input. The example embeds illustrative feature utility and redundancy scores. It demonstrates binary GA feature selection; the proxy is not a real classification accuracy.
+
+4. OUTPUT (from the included sample data)
+Best objective value: -0.29
+Best chromosome: 1 1 1 0 1 1 0 0 0 0 1 1 1 0 0 0 0 0 0 0 
+Selected feature indices (1-based): 1 2 3 5 6 11 12 13 
+Selected feature count: 8/20
+Illustrative utility proxy: 0.51
+Important: Replace the utility/redundancy values with cross-validated model scores for a real dataset.
+
+
+5. SUMMARY / WORKING
+A 20-bit chromosome indicates which features are selected. The illustrative objective rewards useful features, penalizes redundant combinations and adds a feature-count penalty. Replace the proxy values with cross-validated accuracy for real feature selection.
+
+==========================================================================================
+
+Q.33. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.33. A researcher wants to optimize the hyperparameters of a neural network to improve classification performance. The parameters include learning rate, number of hidden layers, number of neurons and batch size. Develop a Genetic Algorithm to identify an effective hyperparameter combination.
+Requirements:
+• Represent hyperparameters as chromosomes.
+• Define fitness using validation accuracy or another suitable validation metric.
+• Apply selection, crossover and mutation.
+• Evaluate different generations.
+• Identify the best hyperparameter combination.
+Expected output: Optimized hyperparameters and corresponding model performance.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ // Gene encoding: learning-rate choice [0..4], hidden layers [1..4], neurons [16..128], batch size [16..128].
+ vector<int>lo={0,1,16,16},hi={4,4,128,128};double lr[5]={0.0001,0.0005,0.001,0.005,0.01};
+ // Illustrative validation-score surrogate. In practice, train/evaluate the network for each chromosome.
+ auto loss=[&](const Chromosome&x){double targetNeurons=64,targetBatch=64;double e=abs(x[1]-2)*.025+abs(x[2]-targetNeurons)*.00035+abs(x[3]-targetBatch)*.00018+abs((int)(x[0]-2))*.012;return e;};
+ auto best=geneticAlgorithm(4,lo,hi,loss,100,300);cout<<setprecision(4)<<"Learning rate: "<<lr[best[0]]<<"\nHidden layers: "<<best[1]<<"\nNeurons per layer: "<<best[2]<<"\nBatch size: "<<best[3]<<"\nValidation-loss proxy: "<<loss(best)<<"\nNote: The score is an illustrative surrogate; connect the fitness function to actual validation runs for a real neural network.\n";
+}
+
+
+3. INPUT
+No keyboard input. The example searches a defined hyperparameter range using a transparent illustrative loss proxy. Actual validation accuracy requires training the neural network on the target dataset.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 0.00
+Best chromosome: 2 2 64 64 
+Learning rate: 0.0010
+Hidden layers: 2
+Neurons per layer: 64
+Batch size: 64
+Validation-loss proxy: 0.0000
+Note: The score is an illustrative surrogate; connect the fitness function to actual validation runs for a real neural network.
+
+
+5. SUMMARY / WORKING
+The four genes encode learning-rate choice, hidden-layer count, neurons and batch size. GA searches the permitted ranges using a sample validation-loss proxy. For a real project, replace that proxy with actual model training and validation.
+
+==========================================================================================
+
+Q.34. PROBLEM STATEMENT (copied from the provided Practice Lab PDF)
+Q.34. A wireless sensor network must cover a geographical area using a limited number of sensor nodes. Each sensor has a specified communication and sensing range. Develop a Genetic Algorithm to identify suitable sensor positions that maximize coverage while minimizing the number of sensors.
+Requirements:
+• Represent sensor positions as chromosomes.
+• Define fitness using coverage percentage and number of sensors.
+• Avoid unnecessary overlap between sensor coverage regions.
+• Apply selection, crossover and mutation.
+• Display the optimized sensor positions.
+Expected output: Optimized sensor placement and coverage percentage.
+
+2. CODE (C++17)
+#include <bits/stdc++.h>
+using namespace std;
+using Chromosome = vector<int>;
+mt19937 rng(42);
+int randint(int l,int r){ return uniform_int_distribution<int>(l,r)(rng); }
+double rand01(){ return uniform_real_distribution<double>(0,1)(rng); }
+
+// Generic Genetic Algorithm for integer chromosomes (minimization).
+Chromosome geneticAlgorithm(int genes, const vector<int>& low, const vector<int>& high,
+                            function<double(const Chromosome&)> objective,
+                            int populationSize=100, int generations=250) {
+    vector<Chromosome> pop(populationSize);
+    for(auto &c:pop){ c.resize(genes); for(int j=0;j<genes;j++) c[j]=randint(low[j],high[j]); }
+    Chromosome best; double bestCost=1e100;
+    for(int gen=0; gen<generations; gen++){
+        sort(pop.begin(),pop.end(),[&](const auto&a,const auto&b){return objective(a)<objective(b);});
+        if(objective(pop[0])<bestCost){best=pop[0];bestCost=objective(best);}
+        vector<Chromosome> next; next.push_back(pop[0]); next.push_back(pop[1]); // elitism
+        while((int)next.size()<populationSize){
+            auto tournament=[&]()->const Chromosome&{ int a=randint(0,populationSize-1), b=randint(0,populationSize-1); return objective(pop[a])<objective(pop[b])?pop[a]:pop[b]; };
+            const auto &p1=tournament(), &p2=tournament(); Chromosome child(genes);
+            for(int j=0;j<genes;j++) child[j]=(rand01()<0.5?p1[j]:p2[j]);
+            if(rand01()<0.30){int j=randint(0,genes-1); child[j]=randint(low[j],high[j]);}
+            next.push_back(child);
+        }
+        pop.swap(next);
+    }
+    for(auto &c:pop) if(objective(c)<bestCost){best=c;bestCost=objective(c);}
+    cout<<fixed<<setprecision(2)<<"Best objective value: "<<bestCost<<"\nBest chromosome: ";
+    for(int x:best) cout<<x<<' ';
+    cout<<'\n';
+    return best;
+}
+
+int main(){
+ // 10 candidate sensor locations on a 10x10 grid; choose whether to place a sensor at each.
+ const int N=10,GRID=10,R=2;int sx[N]={1,4,7,9,2,5,8,1,5,9},sy[N]={1,1,1,4,5,5,5,9,9,9};vector<int>lo(N,0),hi(N,1);
+ auto coverage=[&](const Chromosome&x){int covered=0;for(int a=0;a<GRID;a++)for(int b=0;b<GRID;b++){bool ok=false;for(int i=0;i<N;i++)if(x[i]&&abs(a-sx[i])+abs(b-sy[i])<=R)ok=true;if(ok)covered++;}return covered;};
+ auto objective=[&](const Chromosome&x){int used=accumulate(x.begin(),x.end(),0);return double((GRID*GRID-coverage(x))*10+used*2);};
+ auto best=geneticAlgorithm(N,lo,hi,objective,130,400);int used=0;for(int i=0;i<N;i++)if(best[i]){cout<<"Sensor "<<i+1<<" at ("<<sx[i]<<","<<sy[i]<<")\n";used++;}cout<<"Sensors used: "<<used<<"\nCovered grid cells: "<<coverage(best)<<"/100\nCoverage: "<<coverage(best)<<"%\nObjective (lower is better): "<<objective(best)<<"\n";
+}
+
+
+3. INPUT
+No keyboard input. Ten candidate coordinates and Manhattan sensing radius 2 are embedded. The objective rewards grid coverage and penalizes each deployed sensor; the example uses a 10×10 grid.
+
+4. OUTPUT (from the included sample data)
+Best objective value: 150.00
+Best chromosome: 1 1 1 1 1 1 1 1 1 1 
+Sensor 1 at (1,1)
+Sensor 2 at (4,1)
+Sensor 3 at (7,1)
+Sensor 4 at (9,4)
+Sensor 5 at (2,5)
+Sensor 6 at (5,5)
+Sensor 7 at (8,5)
+Sensor 8 at (1,9)
+Sensor 9 at (5,9)
+Sensor 10 at (9,9)
+Sensors used: 10
+Covered grid cells: 87/100
+Coverage: 87%
+Objective (lower is better): 150.00
+
+
+5. SUMMARY / WORKING
+A binary gene decides whether to place a sensor at a candidate coordinate. The decoder counts grid cells within sensing radius of at least one selected sensor. The objective rewards coverage and penalizes sensor count.

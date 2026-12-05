@@ -1,0 +1,89 @@
+Q15_Classroom Allocation
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+A university has five classrooms and six courses that must be conducted during the
+same time period. Each classroom has a different seating capacity, and each course
+has a specified student strength.
+Develop and implement a CSP-based classroom allocation system.
+Requirements:
+    • Define courses as variables.
+    • Define available classrooms as domains.
+    • Ensure that each course is allocated a classroom with sufficient capacity.
+    • Ensure that no classroom is allocated to more than one course simultaneously.
+    • Generate a valid classroom allocation.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+int courses, rooms;
+vector<int> strength, capacity, assignedRoom;
+vector<bool> used;
+
+bool solve(int course) {
+    if (course == courses) return true;
+
+    for (int r = 0; r < rooms; r++) {
+        if (!used[r] && capacity[r] >= strength[course]) {
+            used[r] = true;
+            assignedRoom[course] = r;
+
+            if (solve(course + 1))
+                return true;
+
+            used[r] = false;
+            assignedRoom[course] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of courses and classrooms: ";
+    cin >> courses >> rooms;
+
+    strength.resize(courses);
+    capacity.resize(rooms);
+    assignedRoom.assign(courses, -1);
+    used.assign(rooms, false);
+
+    cout << "Enter student strength of each course:\n";
+    for (int i = 0; i < courses; i++)
+        cin >> strength[i];
+
+    cout << "Enter capacity of each classroom:\n";
+    for (int i = 0; i < rooms; i++)
+        cin >> capacity[i];
+
+    if (!solve(0)) {
+        cout << "No valid allocation is possible.\n";
+        cout << "Every course needs a separate classroom in the same time period.\n";
+        return 0;
+    }
+
+    cout << "\nClassroom Allocation:\n";
+    for (int i = 0; i < courses; i++)
+        cout << "Course " << i + 1 << " -> Classroom "
+             << assignedRoom[i] + 1 << "\n";
+
+    return 0;
+}
+
+3. INPUT
+
+6 5
+40 30 25 20 15 10
+50 40 30 25 20
+
+4. OUTPUT
+
+Enter number of courses and classrooms: Enter student strength of each course:
+Enter capacity of each classroom:
+
+No valid allocation is possible.
+Every course needs a separate classroom in the same time period.
+
+Note: The given problem statement specifies 6 courses, 5 classrooms and the same time period, with no classroom reused simultaneously. Therefore, a valid allocation is mathematically impossible.

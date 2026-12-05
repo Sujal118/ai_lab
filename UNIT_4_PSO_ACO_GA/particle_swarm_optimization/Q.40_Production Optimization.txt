@@ -1,0 +1,58 @@
+QUESTION 40
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+40   A manufacturing company produces multiple products using different machines. Each
+machine has a limited operating capacity, and each product requires a specific
+amount of processing time.
+Develop a PSO-based optimization system to minimize the total production cost and
+processing time.
+Requirements:
+• Represent each particle as a production allocation.
+• Define a fitness function based on production cost and completion time.
+• Consider machine capacity constraints.
+•  Update particle positions and velocities.
+•  Identify the best production allocation.
+Expected output: Optimized production plan.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int P=4,M=3,N=35,IT=200;mt19937 rng(40);uniform_real_distribution<double>U(0,1);
+    double need[P]={30,25,20,15},cost[M]={4,5,3},speed[M]={2,1.5,2.5},cap[M]={45,40,35};
+    auto fit=[&](vector<double>z){double used[M]={},totalCost=0,makespan=0,pen=0;
+        for(int p=0;p<P;p++)for(int m=0;m<M;m++){double q=z[p*M+m];used[m]+=q;totalCost+=q*cost[m];makespan=max(makespan,q/speed[m]);}
+        for(int m=0;m<M;m++)if(used[m]>cap[m])pen+=100*(used[m]-cap[m]);
+        for(int p=0;p<P;p++){double s=0;for(int m=0;m<M;m++)s+=z[p*M+m];pen+=100*abs(s-need[p]);}
+        return totalCost+10*makespan+pen;};
+    vector<vector<double>>x(N,vector<double>(P*M)),v(N,vector<double>(P*M)),pb;vector<double>pf(N);
+    for(int i=0;i<N;i++){for(double &z:x[i])z=10*U(rng);pb.push_back(x[i]);pf[i]=fit(x[i]);}
+    int b=min_element(pf.begin(),pf.end())-pf.begin();vector<double>gb=pb[b];double gf=pf[b];
+    for(int t=0;t<IT;t++)for(int i=0;i<N;i++){for(int j=0;j<P*M;j++){v[i][j]=.7*v[i][j]+1.4*U(rng)*(pb[i][j]-x[i][j])+1.4*U(rng)*(gb[j]-x[i][j]);x[i][j]=clamp(x[i][j]+v[i][j],0.0,35.0);}
+        double f=fit(x[i]);if(f<pf[i])pf[i]=f,pb[i]=x[i];if(f<gf)gf=f,gb=x[i];}
+    cout<<"Production allocation (product x machine quantities):\n";for(int p=0;p<P;p++){for(int m=0;m<M;m++)cout<<gb[p*M+m]<<" ";cout<<"\n";}cout<<"Combined cost/time/constraint fitness: "<<gf<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input. Illustrative product quantities, machine capacities, costs and processing speeds are defined in the program.
+
+
+4. OUTPUT
+
+Production allocation (product x machine quantities):
+16.3973 12.3673 1.23543 
+8.57368 0 16.4263 
+11.4495 8.54592 0.00457673 
+2.10374 8.20469 4.69157 
+Combined cost/time/constraint fitness: 449.208
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+A particle represents how four products are allocated across three machines. The fitness combines production cost and estimated completion time, with penalties for failing to meet product quantities or exceeding machine capacities. PSO updates each allocation using personal and global best positions. The resulting allocation and fitness are printed. Product quantities, machine capacities, processing speeds and costs are illustrative because the problem statement does not provide numerical production data.

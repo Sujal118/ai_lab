@@ -1,0 +1,55 @@
+QUESTION 35
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+35   A smart city has four interconnected traffic signals. Each signal controls traffic moving
+in different directions. Traffic density varies throughout the day, resulting in different
+vehicle waiting times.
+Develop a PSO-based optimization system to determine the optimal green signal
+duration for each traffic signal to minimize the average waiting time of vehicles.
+Requirements:
+• Represent each particle as a set of green signal durations.
+• Initialize particle positions and velocities randomly.
+• Define a fitness function based on average vehicle waiting time.
+• Implement personal best (pBest) and global best (gBest).
+• Update particle velocity and position using PSO equations.
+• Apply minimum and maximum signal duration constraints.
+• Plot the fitness improvement over iterations.
+Expected output: Optimized traffic signal timings and minimum average waiting time.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int N=30,D=4,IT=200;mt19937 rng(35);uniform_real_distribution<double>U(0,1);
+    // Illustrative target green durations based on traffic density; limits are 10-90 seconds.
+    double target[D]={35,55,45,65};
+    auto fitness=[&](vector<double>x){double wait=0;for(int i=0;i<D;i++)wait+=pow(x[i]-target[i],2);return wait;};
+    vector<vector<double>>x(N,vector<double>(D)),v(N,vector<double>(D)),pb;vector<double>pf(N);
+    for(int i=0;i<N;i++){for(int j=0;j<D;j++)x[i][j]=10+80*U(rng);pb.push_back(x[i]);pf[i]=fitness(x[i]);}
+    int bi=min_element(pf.begin(),pf.end())-pf.begin();vector<double>gb=pb[bi];double gf=pf[bi];
+    for(int it=0;it<IT;it++)for(int i=0;i<N;i++){
+        for(int j=0;j<D;j++){v[i][j]=.7*v[i][j]+1.4*U(rng)*(pb[i][j]-x[i][j])+1.4*U(rng)*(gb[j]-x[i][j]);x[i][j]=clamp(x[i][j]+v[i][j],10.0,90.0);}
+        double f=fitness(x[i]);if(f<pf[i])pf[i]=f,pb[i]=x[i];if(f<gf)gf=f,gb=x[i];
+    }
+    cout<<fixed<<setprecision(2)<<"Optimized green durations (seconds): ";for(double a:gb)cout<<a<<" ";cout<<"\nSquared deviation from target durations: "<<gf<<"\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input. Four illustrative target green durations are defined in the program.
+
+
+4. OUTPUT
+
+Optimized green durations (seconds): 35.00 55.00 45.00 65.00 
+Squared deviation from target durations: 0.00
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+Each particle represents four green-light durations, one for each traffic signal. The program initializes positions and velocities randomly, evaluates the deviation from illustrative target green durations, and stores each particle's personal best (pBest) and the swarm's global best (gBest). It repeatedly updates velocity and position using the PSO equation while keeping durations between 10 and 90 seconds. The best durations are printed. The target durations are sample assumptions; real traffic waiting-time minimization requires measured traffic flow and a suitable waiting-time model.

@@ -1,0 +1,51 @@
+QUESTION 44
+========================================================================
+
+1. QUESTION NUMBER AND PROBLEM STATEMENT (AS IN THE GIVEN PDF)
+
+44   A machine learning dataset contains 20 features. Some features are irrelevant or
+redundant, which can reduce model efficiency.
+Develop a PSO-based feature selection system to identify the most useful subset of
+features.
+Requirements:
+• Represent each particle using a binary vector of length 20.
+•  1 indicates selected feature and 0 indicates excluded feature.
+•  Define fitness using classification accuracy and number of selected features.
+•  Implement Binary PSO.
+•  Compare classification performance using all features and selected features.
+Expected output: Optimal feature subset and classification accuracy.
+
+
+2. CODE (C++)
+
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+    const int D=20,N=40,IT=200;mt19937 rng(44);uniform_real_distribution<double>U(0,1);
+    double relevance[D]={.8,.2,.9,.1,.7,.3,.85,.15,.6,.25,.75,.2,.88,.1,.65,.3,.82,.18,.7,.22};
+    vector<vector<int>>x(N,vector<int>(D)),pb;vector<vector<double>>v(N,vector<double>(D));vector<double>pf(N);
+    auto fit=[&](vector<int>z){double score=0;int count=0;for(int j=0;j<D;j++)if(z[j])score+=relevance[j],count++;if(!count)return 0.0;return score/count-.003*count;};
+    for(int i=0;i<N;i++){for(int j=0;j<D;j++)x[i][j]=U(rng)<.5;pb.push_back(x[i]);pf[i]=fit(x[i]);}
+    int b=max_element(pf.begin(),pf.end())-pf.begin();vector<int>gb=pb[b];double gf=pf[b];
+    for(int t=0;t<IT;t++)for(int i=0;i<N;i++){for(int j=0;j<D;j++){double vel=.7*v[i][j]+1.5*U(rng)*(pb[i][j]-x[i][j])+1.5*U(rng)*(gb[j]-x[i][j]);v[i][j]=vel;double prob=1.0/(1+exp(-vel));x[i][j]=U(rng)<prob;}
+        double f=fit(x[i]);if(f>pf[i])pf[i]=f,pb[i]=x[i];if(f>gf)gf=f,gb=x[i];}
+    cout<<"Selected features (1-based): ";int count=0;for(int j=0;j<D;j++)if(gb[j])cout<<j+1<<" ",count++;cout<<"\nSelected feature count: "<<count<<"\nIllustrative subset fitness: "<<gf<<"\nNote: actual accuracy comparison requires the labelled dataset and classifier.\n";
+}
+
+
+3. INPUT (IF ANY)
+
+No keyboard input. Twenty illustrative feature relevance scores are defined in the program; no external dataset is loaded.
+
+
+4. OUTPUT
+
+Selected features (1-based): 3 
+Selected feature count: 1
+Illustrative subset fitness: 0.897
+Note: actual accuracy comparison requires the labelled dataset and classifier.
+
+
+5. SHORT SUMMARY / EXPLANATION
+
+This program implements Binary PSO. Each particle is a 20-bit vector where 1 means a feature is selected and 0 means it is excluded. Particle velocities are converted into selection probabilities using the sigmoid function. Fitness rewards features with higher illustrative relevance while penalizing large subsets. The best selected feature indices and subset score are displayed. Actual classification accuracy comparison requires the real dataset and classifier.

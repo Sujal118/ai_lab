@@ -1,0 +1,128 @@
+Q19_Job Scheduling
+==============================================================================
+
+1. QUESTION NO. AND PROBLEM STATEMENT
+
+manufacturing company has multiple machines and several jobs. Each job consists of
+a sequence of operations, and each operation requires a specific machine and
+processing time.
+Develop and implement a CSP-based job scheduling system.
+Requirements:
+    • Define job operations as variables.
+    • Define possible starting times as domains.
+    • Ensure that two operations do not use the same machine simultaneously.
+    • Maintain the precedence order of operations.
+    • Generate a valid schedule.
+
+2. CODE
+
+#include <bits/stdc++.h>
+using namespace std;
+
+struct Operation {
+    int job, order, machine, duration, start;
+};
+
+int jobs, horizon;
+vector<Operation> operations;
+vector<int> jobLastEnd;
+
+bool canPlace(int index, int start) {
+    Operation &op = operations[index];
+
+    if (op.order > 0 && start < jobLastEnd[op.job])
+        return false;
+
+    for (int i = 0; i < index; i++) {
+        if (operations[i].machine == op.machine) {
+            int a1 = start, a2 = start + op.duration;
+            int b1 = operations[i].start;
+            int b2 = b1 + operations[i].duration;
+
+            if (max(a1, b1) < min(a2, b2))
+                return false;
+        }
+    }
+    return true;
+}
+
+bool solve(int index) {
+    if (index == (int)operations.size()) return true;
+
+    Operation &op = operations[index];
+    int oldEnd = jobLastEnd[op.job];
+
+    for (int start = (op.order == 0 ? 0 : oldEnd);
+         start + op.duration <= horizon; start++) {
+        if (canPlace(index, start)) {
+            op.start = start;
+            jobLastEnd[op.job] = start + op.duration;
+
+            if (solve(index + 1)) return true;
+
+            op.start = -1;
+            jobLastEnd[op.job] = oldEnd;
+        }
+    }
+    return false;
+}
+
+int main() {
+    cout << "Enter number of jobs and scheduling time horizon: ";
+    cin >> jobs >> horizon;
+
+    int totalOperations = 0;
+    vector<int> operationCount(jobs);
+
+    cout << "Enter number of operations for each job:\n";
+    for (int j = 0; j < jobs; j++) {
+        cin >> operationCount[j];
+        totalOperations += operationCount[j];
+    }
+
+    cout << "For each job, enter MachineID and processing time for each operation in order:\n";
+    for (int j = 0; j < jobs; j++) {
+        for (int k = 0; k < operationCount[j]; k++) {
+            Operation op;
+            op.job = j;
+            op.order = k;
+            cin >> op.machine >> op.duration;
+            op.start = -1;
+            operations.push_back(op);
+        }
+    }
+
+    jobLastEnd.assign(jobs, 0);
+
+    if (!solve(0)) {
+        cout << "No valid schedule found within the given time horizon.\n";
+        return 0;
+    }
+
+    cout << "\nValid Job Schedule:\n";
+    for (const auto &op : operations) {
+        cout << "Job " << op.job + 1
+             << ", Operation " << op.order + 1
+             << ", Machine " << op.machine
+             << ", Start " << op.start
+             << ", Finish " << op.start + op.duration << "\n";
+    }
+    return 0;
+}
+
+3. INPUT
+
+2 8
+2 2
+1 2
+2 2
+2 1
+1 2
+
+4. OUTPUT
+
+Valid Job Schedule:
+Job 1, Operation 1, Machine 1, Start 0, Finish 2
+Job 1, Operation 2, Machine 2, Start 2, Finish 4
+Job 2, Operation 1, Machine 2, Start 0, Finish 1
+Job 2, Operation 2, Machine 1, Start 2, Finish 4
